@@ -2,54 +2,89 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Index</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 8px;
+      max-width: 100vw;
+    }
+    .table-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+    #data-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    #data-table th,
+    #data-table td {
+      padding: 6px;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    .col-filter {
+      width: 100%;
+    }
+  </style>
 </head>
 <body>
-  <table id="data-table" border="1" cellpadding="6" cellspacing="0">
-    <thead>
-      <tr>
-        {% for key, value in wr[0] %}
-          {% if key != "slug" %}
-            <th data-col-index="{{ loop.index0 }}" style="cursor:pointer">{{ key }} ↕</th>
-          {% endif %}
+  <div class="table-wrap">
+    <table id="data-table" border="1">
+      <thead>
+        <tr id="filter-row">
+          {% set f_idx = 0 %}
+          {% for key, value in wr[0] %}
+            {% if key != "slug" %}
+              <th>
+                <input
+                  type="search"
+                  class="col-filter"
+                  data-col="{{ f_idx }}"
+                  placeholder="Filter {{ key }}..."
+                  aria-label="Filter {{ key }}"
+                >
+              </th>
+              {% set f_idx = f_idx + 1 %}
+            {% endif %}
+          {% endfor %}
+        </tr>
+        <tr id="header-row">
+          {% set h_idx = 0 %}
+          {% for key, value in wr[0] %}
+            {% if key != "slug" %}
+              <th data-col="{{ h_idx }}" style="cursor:pointer">{{ key }} ↕</th>
+              {% set h_idx = h_idx + 1 %}
+            {% endif %}
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in wr %}
+        <tr>
+          {% set d_idx = 0 %}
+          {% for key, value in row %}
+            {% if key != "slug" %}
+              <td>
+                {% if d_idx == 0 %}
+                  <a href="./{{ row.slug }}/">{{ value }}</a>
+                {% else %}
+                  {{ value }}
+                {% endif %}
+              </td>
+              {% set d_idx = d_idx + 1 %}
+            {% endif %}
+          {% endfor %}
+        </tr>
         {% endfor %}
-      </tr>
-      <tr id="filter-row">
-        {% for key, value in wr[0] %}
-          {% if key != "slug" %}
-            <th>
-              <input
-                type="search"
-                class="col-filter"
-                data-col="{{ loop.index0 }}"
-                placeholder="Filter {{ key }}..."
-                aria-label="Filter {{ key }}"
-              >
-            </th>
-          {% endif %}
-        {% endfor %}
-      </tr>
-    </thead>
-    <tbody>
-      {% for row in wr %}
-      <tr>
-        {% set displayed_idx = 0 %}
-        {% for key, value in row %}
-          {% if key != "slug" %}
-            {% set displayed_idx = displayed_idx + 1 %}
-            <td>
-              {% if displayed_idx == 1 %}
-                <a href="./{{ row.slug }}/">{{ value }}</a>
-              {% else %}
-                {{ value }}
-              {% endif %}
-            </td>
-          {% endif %}
-        {% endfor %}
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </tbody>
+    </table>
+  </div>
 
   <script>
     const table = document.getElementById("data-table");
@@ -57,10 +92,12 @@
     const inputs = Array.from(table.querySelectorAll(".col-filter"));
 
     function applyFilters() {
-      const filters = inputs.map((input) => ({
-        col: Number(input.dataset.col),
-        query: input.value.trim().toLowerCase()
-      })).filter((f) => f.query.length > 0);
+      const filters = inputs
+        .map((input) => ({
+          col: Number(input.dataset.col),
+          query: input.value.trim().toLowerCase()
+        }))
+        .filter((f) => f.query.length > 0);
 
       for (const row of tbody.rows) {
         const matchesAll = filters.every((f) => {
@@ -75,12 +112,12 @@
       input.addEventListener("input", applyFilters);
     });
 
-    // Click column headers in the top row to sort
-    const sortHeaders = Array.from(table.querySelectorAll("thead tr:first-child th"));
+    const sortHeaders = Array.from(table.querySelectorAll("#header-row th"));
     let sortDir = 1;
     let lastCol = null;
 
-    sortHeaders.forEach((th, idx) => {
+    sortHeaders.forEach((th) => {
+      const idx = Number(th.dataset.col);
       th.addEventListener("click", () => {
         if (lastCol === idx) {
           sortDir *= -1;
@@ -90,8 +127,8 @@
         }
         const rows = Array.from(tbody.rows);
         rows.sort((a, b) =>
-          a.cells[idx].textContent.trim().localeCompare(
-            b.cells[idx].textContent.trim(),
+          (a.cells[idx]?.textContent || "").trim().localeCompare(
+            (b.cells[idx]?.textContent || "").trim(),
             undefined,
             { numeric: true }
           ) * sortDir
