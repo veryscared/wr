@@ -60,19 +60,20 @@
           </th>
           {% for key, value in wr[0] %}
             {% if key != "slug" %}
+              {% set display_key = "Last Period" if key == "Last Round" else key %}
               <th>
                 <div class="filter-cell">
                   <input
                     type="search"
                     class="col-filter"
-                    placeholder="Filter {{ key }}..."
-                    aria-label="Filter {{ key }}"
+                    placeholder="Filter {{ display_key }}..."
+                    aria-label="Filter {{ display_key }}"
                   >
                   <button
                     type="button"
                     class="sort-btn"
-                    title="Sort by {{ key }}"
-                    aria-label="Sort by {{ key }}"
+                    title="Sort by {{ display_key }}"
+                    aria-label="Sort by {{ display_key }}"
                   >↕</button>
                 </div>
               </th>
