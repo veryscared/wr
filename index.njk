@@ -10,7 +10,7 @@
   <table id="data-table" border="1" cellpadding="6" cellspacing="0">
     <thead>
       <tr>
-        {% for key, value in items[0] %}
+        {% for key, value in wr[0] %}
           {% if key != "slug" %}
             <th data-col="{{ loop.index0 - 1 }}" style="cursor:pointer">{{ key }} ↕</th>
           {% endif %}
@@ -18,7 +18,7 @@
       </tr>
     </thead>
     <tbody>
-      {% for row in items %}
+      {% for row in wr %}
       <tr>
         {% for key, value in row %}
           {% if key != "slug" %}
