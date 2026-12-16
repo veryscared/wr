@@ -12,28 +12,27 @@
       margin: 0;
       padding: 8px;
       max-width: 100vw;
-      background: #000;
-      color: #fff;
-      font-family: system-ui, sans-serif;
+      background: #121212;
+      color: #ffffff;
     }
     a {
-      color: #7ab8ff;
+      color: #8ab4f8;
     }
     a:visited {
-      color: #b89cff;
+      color: #c58af9;
     }
     button,
     input {
-      background: #111;
-      color: #fff;
-      border: 1px solid #444;
+      background: #1e1e1e;
+      color: #ffffff;
+      border: 1px solid #555555;
     }
     button {
       padding: 4px 8px;
       cursor: pointer;
     }
     button:hover {
-      background: #222;
+      background: #2c2c2c;
     }
     .toolbar {
       display: flex;
@@ -68,7 +67,7 @@
       text-align: left;
       vertical-align: top;
       white-space: nowrap;
-      border: 1px solid #333;
+      border: 1px solid #3a3a3a;
     }
     #data-table th.col-video,
     #data-table td.col-video {
@@ -116,6 +115,7 @@
       <thead>
         <tr id="header-filter-row">
           <th></th>
+          {% set c_idx = 1 %}
           {% for key, value in wr[0] %}
             {% if key != "slug" %}
               {% set display_key = "Last Period" if key == "Last Round" else key %}
@@ -124,17 +124,20 @@
                   <input
                     type="search"
                     class="col-filter"
+                    data-col="{{ c_idx }}"
                     placeholder="{{ display_key }}..."
                     aria-label="{{ display_key }}"
                   >
                   <button
                     type="button"
                     class="sort-btn"
+                    data-col="{{ c_idx }}"
                     title="Sort by {{ display_key }}"
                     aria-label="Sort by {{ display_key }}"
                   >↕</button>
                 </div>
               </th>
+              {% set c_idx = c_idx + 1 %}
             {% endif %}
           {% endfor %}
         </tr>
@@ -180,36 +183,81 @@
   </div>
 
   <script>
-    const table = document.getElementById("data-table");
-    const tbody = table.querySelector("tbody");
-    const resetBtn = document.getElementById("reset-filters");
-    const randomizeBtn = document.getElementById("randomize-rows");
+    document.addEventListener("DOMContentLoaded", () => {
+      const table = document.getElementById("data-table");
+      const tbody = table.querySelector("tbody");
+      const resetBtn = document.getElementById("reset-filters");
+      const randomizeBtn = document.getElementById("randomize-rows");
+      const inputs = Array.from(table.querySelectorAll(".col-filter"));
+      const sortButtons = Array.from(table.querySelectorAll(".sort-btn"));
 
-    const headerCells = Array.from(table.querySelectorAll("#header-filter-row th"));
-    const filters = headerCells
-      .map((th, colIdx) => {
-        const input = th.querySelector(".col-filter");
-        return input ? { colIdx, input } : null;
-      })
-      .filter(Boolean);
+      function applyFilters() {
+        const active = inputs
+          .map((input) => ({
+            colIdx: Number(input.dataset.col),
+            query: input.value.trim().toLowerCase()
+          }))
+          .filter((f) => f.query.length > 0);
 
-    function applyFilters() {
-      const active = filters
-        .map((f) => ({ colIdx: f.colIdx, query: f.input.value.trim().toLowerCase() }))
-        .filter((f) => f.query.length > 0);
-
-      for (const row of tbody.rows) {
-        const matchesAll = active.every((f) => {
-          const cellText = (row.cells[f.colIdx]?.textContent || "").toLowerCase();
-          return cellText.includes(f.query);
+        Array.from(tbody.rows).forEach((row) => {
+          const matchesAll = active.every((f) => {
+            const cellText = (row.cells[f.colIdx]?.textContent || "").toLowerCase();
+            return cellText.includes(f.query);
+          });
+          row.style.display = matchesAll ? "" : "none";
         });
-        row.style.display = matchesAll ? "" : "none";
       }
-    }
 
-    filters.forEach((f) => {
-      f.input.addEventListener("input", applyFilters);
+      inputs.forEach((input) => {
+        input.addEventListener("input", applyFilters);
+      });
+
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          inputs.forEach((input) => {
+            input.value = "";
+          });
+          applyFilters();
+        });
+      }
+
+      if (randomizeBtn) {
+        randomizeBtn.addEventListener("click", () => {
+          const rows = Array.from(tbody.rows);
+          for (let i = rows.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [rows[i], rows[j]] = [rows[j], rows[i]];
+          }
+          rows.forEach((row) => tbody.appendChild(row));
+          applyFilters();
+        });
+      }
+
+      let sortDir = 1;
+      let lastCol = null;
+
+      sortButtons.forEach((btn) => {
+        const colIdx = Number(btn.dataset.col);
+        btn.addEventListener("click", () => {
+          if (lastCol === colIdx) {
+            sortDir *= -1;
+          } else {
+            sortDir = 1;
+            lastCol = colIdx;
+          }
+          const rows = Array.from(tbody.rows);
+          rows.sort((a, b) => {
+            const aCell = a.cells[colIdx];
+            const bCell = b.cells[colIdx];
+            const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
+            const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
+            return aVal.localeCompare(bVal, undefined, { numeric: true }) * sortDir;
+          });
+          rows.forEach((row) => tbody.appendChild(row));
+          applyFilters();
+        });
+      });
     });
-
-    resetBtn.addEventListener("click", () => {
-      filters.for
+  </script>
+</body>
+</html>
