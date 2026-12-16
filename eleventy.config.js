@@ -4,9 +4,10 @@ export default function (eleventyConfig) {
   eleventyConfig.addDataExtension("csv", (contents) => {
     const rows = parse(contents, {
       columns: true,
+      bom: true,
       skip_empty_lines: true,
       trim: true
     });
-    return rows.filter((row) => row.slug && row.slug.trim() !== "");
+    return rows.filter((row) => row.slug && String(row.slug).trim() !== "");
   });
 }
