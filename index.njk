@@ -23,7 +23,7 @@
         {% for key, value in row %}
           {% if key != "slug" %}
             <td>
-              {% if loop.first %}
+              {% if key == "name" %}
                 <a href="./{{ row.slug }}/">{{ value }}</a>
               {% else %}
                 {{ value }}
