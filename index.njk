@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Index</title>
+</head>
+<body>
+  <input type="search" id="filter" placeholder="Filter rows..." aria-label="Filter rows">
+
+  <table id="data-table" border="1" cellpadding="6" cellspacing="0">
+    <thead>
+      <tr>
+        {% for key, value in items[0] %}
+          {% if key != "slug" %}
+            <th data-col="{{ loop.index0 - 1 }}" style="cursor:pointer">{{ key }} ↕</th>
+          {% endif %}
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in items %}
+      <tr>
+        {% for key, value in row %}
+          {% if key != "slug" %}
+            <td>
+              {% if loop.first %}
+                <a href="./{{ row.slug }}/">{{ value }}</a>
+              {% else %}
+                {{ value }}
+              {% endif %}
+            </td>
+          {% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <script>
+    const input = document.getElementById("filter");
+    const table = document.getElementById("data-table");
+    const tbody = table.querySelector("tbody");
+
+    // Live text filter
+    input.addEventListener("input", () => {
+      const q = input.value.toLowerCase();
+      for (const row of tbody.rows) {
+        row.style.display = row.textContent.toLowerCase().includes(q) ? "" : "none";
+      }
+    });
+
+    // Click column headers to sort
+    let sortDir = 1;
+    table.querySelectorAll("th").forEach((th, idx) => {
+      th.addEventListener("click", () => {
+        sortDir *= -1;
+        const rows = Array.from(tbody.rows);
+        rows.sort((a, b) =>
+          a.cells[idx].textContent.trim().localeCompare(
+            b.cells[idx].textContent.trim(), undefined, { numeric: true }
+          ) * sortDir
+        );
+        rows.forEach(r => tbody.appendChild(r));
+      });
+    });
+  </script>
+</body>
+</html>
