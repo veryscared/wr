@@ -5,12 +5,13 @@ pagination:
   alias: row
 permalink: "/{{ row.slug }}/"
 ---
+{% set page_title = row["School/Team"] ~ ", " ~ row.State ~ " " ~ row["Win / Loss"] ~ (" Round " ~ row["Last Round"] if row["Last Round"] else "") ~ " (" ~ row.Year ~ ")" %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ row["School/Team"] }} ({{ row.Year }})</title>
+  <title>{{ page_title }}</title>
   <style>
     * {
       box-sizing: border-box;
@@ -20,10 +21,6 @@ permalink: "/{{ row.slug }}/"
       padding: 16px;
       font-family: system-ui, sans-serif;
       max-width: 960px;
-    }
-    .back-link {
-      display: inline-block;
-      margin-bottom: 12px;
     }
     .video-wrap {
       position: relative;
@@ -52,9 +49,7 @@ permalink: "/{{ row.slug }}/"
   </style>
 </head>
 <body>
-  <a class="back-link" href="../">&larr; Back to Index</a>
-
-  <h1>{{ row["School/Team"] }}</h1>
+  <h1>{{ page_title }}</h1>
 
   {% set yt_id = "" %}
   {% set start_sec = "" %}
@@ -76,7 +71,7 @@ permalink: "/{{ row.slug }}/"
     <div class="video-wrap">
       <iframe
         src="https://www.youtube.com/embed/{{ yt_id }}{% if start_sec %}?start={{ start_sec }}{% endif %}"
-        title="{{ row['School/Team'] }} YouTube video"
+        title="{{ page_title }}"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
         allowfullscreen
       ></iframe>
