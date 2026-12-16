@@ -13,9 +13,6 @@
       padding: 8px;
       max-width: 100vw;
     }
-    .toolbar {
-      margin-bottom: 8px;
-    }
     .table-wrap {
       width: 100%;
       max-width: 100%;
@@ -29,10 +26,22 @@
     #data-table td {
       padding: 6px;
       text-align: left;
+      vertical-align: top;
       overflow-wrap: anywhere;
+    }
+    .filter-cell {
+      display: flex;
+      align-items: center;
+      gap: 4px;
     }
     .col-filter {
       width: 100%;
+      min-width: 60px;
+    }
+    .sort-btn {
+      padding: 2px 6px;
+      cursor: pointer;
+      flex: 0 0 auto;
     }
     .thumb {
       display: block;
@@ -42,33 +51,31 @@
   </style>
 </head>
 <body>
-  <div class="toolbar">
-    <button type="button" id="reset-filters">Reset Filters</button>
-  </div>
-
   <div class="table-wrap">
     <table id="data-table" border="1">
       <thead>
-        <tr id="filter-row">
-          <th></th>
+        <tr id="header-filter-row">
+          <th data-sort="false">
+            <button type="button" id="reset-filters">Reset Filters</button>
+          </th>
           {% for key, value in wr[0] %}
             {% if key != "slug" %}
               <th>
-                <input
-                  type="search"
-                  class="col-filter"
-                  placeholder="Filter {{ key }}..."
-                  aria-label="Filter {{ key }}"
-                >
+                <div class="filter-cell">
+                  <input
+                    type="search"
+                    class="col-filter"
+                    placeholder="Filter {{ key }}..."
+                    aria-label="Filter {{ key }}"
+                  >
+                  <button
+                    type="button"
+                    class="sort-btn"
+                    title="Sort by {{ key }}"
+                    aria-label="Sort by {{ key }}"
+                  >↕</button>
+                </div>
               </th>
-            {% endif %}
-          {% endfor %}
-        </tr>
-        <tr id="header-row">
-          <th data-sort="false">Thumbnail</th>
-          {% for key, value in wr[0] %}
-            {% if key != "slug" %}
-              <th style="cursor:pointer">{{ key }} ↕</th>
             {% endif %}
           {% endfor %}
         </tr>
@@ -86,7 +93,7 @@
         <tr>
           <td data-sort-value="{{ yt_id }}">
             {% if yt_id %}
-              <a href="{{ row.Video }}" target="_blank" rel="noopener">
+              <a href="./{{ row.slug }}/">
                 <img
                   class="thumb"
                   src="https://i.ytimg.com/vi/{{ yt_id }}/mqdefault.jpg"
@@ -96,17 +103,9 @@
               </a>
             {% endif %}
           </td>
-          {% set d_idx = 0 %}
           {% for key, value in row %}
             {% if key != "slug" %}
-              <td>
-                {% if d_idx == 0 %}
-                  <a href="./{{ row.slug }}/">{{ value }}</a>
-                {% else %}
-                  {{ value }}
-                {% endif %}
-              </td>
-              {% set d_idx = d_idx + 1 %}
+              <td>{{ value }}</td>
             {% endif %}
           {% endfor %}
         </tr>
@@ -120,8 +119,8 @@
     const tbody = table.querySelector("tbody");
     const resetBtn = document.getElementById("reset-filters");
 
-    const filterCells = Array.from(table.querySelectorAll("#filter-row th"));
-    const filters = filterCells
+    const headerCells = Array.from(table.querySelectorAll("#header-filter-row th"));
+    const filters = headerCells
       .map((th, colIdx) => {
         const input = th.querySelector(".col-filter");
         return input ? { colIdx, input } : null;
@@ -153,13 +152,13 @@
       applyFilters();
     });
 
-    const sortHeaders = Array.from(table.querySelectorAll("#header-row th"));
     let sortDir = 1;
     let lastCol = null;
 
-    sortHeaders.forEach((th, colIdx) => {
-      if (th.dataset.sort === "false") return;
-      th.addEventListener("click", () => {
+    headerCells.forEach((th, colIdx) => {
+      const sortBtn = th.querySelector(".sort-btn");
+      if (!sortBtn) return;
+      sortBtn.addEventListener("click", () => {
         if (lastCol === colIdx) {
           sortDir *= -1;
         } else {
