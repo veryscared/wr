@@ -5,7 +5,8 @@ pagination:
   alias: row
 permalink: "/{{ row.slug }}/"
 ---
-{% set page_title = row["School/Team"] ~ ", " ~ row.State ~ " " ~ row["Win / Loss"] ~ (" Round " ~ row["Last Round"] if row["Last Round"] else "") ~ " (" ~ row.Year ~ ")" %}
+{% set last_period = row["Last Period"] or row["Last Round"] %}
+{% set page_title = row["School/Team"] ~ ", " ~ row.State ~ " - " ~ row["Win / Loss"] ~ (" Period " ~ last_period if last_period else "") ~ " (" ~ row.Year ~ ")" %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -82,8 +83,9 @@ permalink: "/{{ row.slug }}/"
     <tbody>
       {% for key, value in row %}
         {% if key != "slug" %}
+          {% set display_key = "Last Period" if key == "Last Round" else key %}
           <tr>
-            <th>{{ key }}</th>
+            <th>{{ display_key }}</th>
             <td>
               {% if key == "Video" and value %}
                 <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
