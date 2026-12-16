@@ -9,18 +9,97 @@ permalink: "/{{ row.slug }}/"
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>{{ row.name }}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ row["School/Team"] }} ({{ row.Year }})</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, sans-serif;
+      max-width: 960px;
+    }
+    .back-link {
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      margin-bottom: 16px;
+      background: #000;
+    }
+    .video-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 6px 8px;
+      text-align: left;
+      border: 1px solid #ccc;
+    }
+    th {
+      width: 180px;
+    }
+  </style>
 </head>
 <body>
-  <p><a href="../">← Back to Index</a></p>
-  <h1>{{ row.name }}</h1>
-  <dl>
-    {% for key, value in row %}
-      {% if key != "slug" %}
-        <dt><strong>{{ key }}</strong></dt>
-        <dd>{{ value }}</dd>
-      {% endif %}
-    {% endfor %}
-  </dl>
+  <a class="back-link" href="../">&larr; Back to Index</a>
+
+  <h1>{{ row["School/Team"] }}</h1>
+
+  {% set yt_id = "" %}
+  {% set start_sec = "" %}
+  {% if row.Video and "v=" in row.Video %}
+    {% set after_v = row.Video.split("v=")[1] %}
+    {% set yt_id = after_v.split("&")[0].split("?")[0] %}
+  {% elseif row.Video and "youtu.be/" in row.Video %}
+    {% set after_be = row.Video.split("youtu.be/")[1] %}
+    {% set yt_id = after_be.split("?")[0].split("&")[0] %}
+  {% endif %}
+
+  {% if row.Video and "t=" in row.Video %}
+    {% set after_t = row.Video.split("t=")[1] %}
+    {% set raw_t = after_t.split("&")[0] %}
+    {% set start_sec = raw_t | replace("s", "") %}
+  {% endif %}
+
+  {% if yt_id %}
+    <div class="video-wrap">
+      <iframe
+        src="https://www.youtube.com/embed/{{ yt_id }}{% if start_sec %}?start={{ start_sec }}{% endif %}"
+        title="{{ row['School/Team'] }} YouTube video"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allowfullscreen
+      ></iframe>
+    </div>
+  {% endif %}
+
+  <table>
+    <tbody>
+      {% for key, value in row %}
+        {% if key != "slug" %}
+          <tr>
+            <th>{{ key }}</th>
+            <td>
+              {% if key == "Video" and value %}
+                <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
+              {% else %}
+                {{ value }}
+              {% endif %}
+            </td>
+          </tr>
+        {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
 </body>
 </html>
