@@ -15,8 +15,21 @@
     }
     .toolbar {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
       margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .toolbar-left {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .last-update {
+      margin-left: auto;
+      white-space: nowrap;
+      font-size: 0.9rem;
     }
     .table-wrap {
       width: 100%;
@@ -32,7 +45,16 @@
       padding: 6px;
       text-align: left;
       vertical-align: top;
+      white-space: nowrap;
+    }
+    #data-table th.col-video,
+    #data-table td.col-video {
+      white-space: normal;
       overflow-wrap: anywhere;
+      max-width: 320px;
+    }
+    #data-table th.col-video .col-filter {
+      min-width: 120px;
     }
     .filter-cell {
       display: flex;
@@ -41,7 +63,8 @@
     }
     .col-filter {
       width: 100%;
-      min-width: 60px;
+      min-width: 75px;
+      white-space: normal;
     }
     .sort-btn {
       padding: 2px 6px;
@@ -57,18 +80,27 @@
 </head>
 <body>
   <div class="toolbar">
-    <button type="button" id="reset-filters">Reset Filters</button>
-    <button type="button" id="randomize-rows">Randomize</button>
+    <div class="toolbar-left">
+      <button type="button" id="reset-filters">Reset Filters</button>
+      <button type="button" id="randomize-rows">Randomize</button>
+    </div>
+    <a
+      class="last-update"
+      href="https://github.com/veryscared/wr/commits/main/_data/wr.csv"
+      target="_blank"
+      rel="noopener"
+    >Last Update: 12/16/26</a>
   </div>
 
   <div class="table-wrap">
     <table id="data-table" border="1">
       <thead>
         <tr id="header-filter-row">
+          <th></th>
           {% for key, value in wr[0] %}
             {% if key != "slug" %}
               {% set display_key = "Last Period" if key == "Last Round" else key %}
-              <th>
+              <th class="{% if key == 'Video' %}col-video{% endif %}">
                 <div class="filter-cell">
                   <input
                     type="search"
@@ -113,7 +145,7 @@
           </td>
           {% for key, value in row %}
             {% if key != "slug" %}
-              <td>
+              <td class="{% if key == 'Video' %}col-video{% endif %}">
                 {% if key == "Video" and value %}
                   <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
                 {% else %}
