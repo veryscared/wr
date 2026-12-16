@@ -12,6 +12,28 @@
       margin: 0;
       padding: 8px;
       max-width: 100vw;
+      background: #000;
+      color: #fff;
+      font-family: system-ui, sans-serif;
+    }
+    a {
+      color: #7ab8ff;
+    }
+    a:visited {
+      color: #b89cff;
+    }
+    button,
+    input {
+      background: #111;
+      color: #fff;
+      border: 1px solid #444;
+    }
+    button {
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #222;
     }
     .toolbar {
       display: flex;
@@ -46,6 +68,7 @@
       text-align: left;
       vertical-align: top;
       white-space: nowrap;
+      border: 1px solid #333;
     }
     #data-table th.col-video,
     #data-table td.col-video {
@@ -64,6 +87,7 @@
     .col-filter {
       width: 100%;
       min-width: 75px;
+      padding: 3px 5px;
       white-space: normal;
     }
     .sort-btn {
@@ -84,16 +108,11 @@
       <button type="button" id="reset-filters">Reset Filters</button>
       <button type="button" id="randomize-rows">Randomize</button>
     </div>
-    <a
-      class="last-update"
-      href="https://github.com/veryscared/wr/commits/main/_data/wr.csv"
-      target="_blank"
-      rel="noopener"
-    >Last Update: 12/16/26</a>
+    <span class="last-update">Updated: 12/16/26</span>
   </div>
 
   <div class="table-wrap">
-    <table id="data-table" border="1">
+    <table id="data-table">
       <thead>
         <tr id="header-filter-row">
           <th></th>
@@ -193,45 +212,4 @@
     });
 
     resetBtn.addEventListener("click", () => {
-      filters.forEach((f) => {
-        f.input.value = "";
-      });
-      applyFilters();
-    });
-
-    randomizeBtn.addEventListener("click", () => {
-      const rows = Array.from(tbody.rows);
-      for (let i = rows.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [rows[i], rows[j]] = [rows[j], rows[i]];
-      }
-      rows.forEach((r) => tbody.appendChild(r));
-      applyFilters();
-    });
-
-    let sortDir = 1;
-    let lastCol = null;
-
-    headerCells.forEach((th, colIdx) => {
-      const sortBtn = th.querySelector(".sort-btn");
-      if (!sortBtn) return;
-      sortBtn.addEventListener("click", () => {
-        if (lastCol === colIdx) {
-          sortDir *= -1;
-        } else {
-          sortDir = 1;
-          lastCol = colIdx;
-        }
-        const rows = Array.from(tbody.rows);
-        rows.sort((a, b) => {
-          const aVal = (a.cells[colIdx]?.dataset.sortValue ?? a.cells[colIdx]?.textContent ?? "").trim();
-          const bVal = (b.cells[colIdx]?.dataset.sortValue ?? b.cells[colIdx]?.textContent ?? "").trim();
-          return aVal.localeCompare(bVal, undefined, { numeric: true }) * sortDir;
-        });
-        rows.forEach((r) => tbody.appendChild(r));
-        applyFilters();
-      });
-    });
-  </script>
-</body>
-</html>
+      filters.for
