@@ -1,0 +1,11 @@
+{
+  "name": "csv-site",
+  "type": "module",
+  "scripts": {
+    "build": "eleventy"
+  },
+  "dependencies": {
+    "@11ty/eleventy": "^3.0.0",
+    "csv-parse": "^5.5.0"
+  }
+}
