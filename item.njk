@@ -39,10 +39,10 @@ permalink: "/{{ item.slug }}/"
 }
 body {
   margin: 0;
-  padding: 16px;
+  padding: 8px;
+  max-width: 100vw;
   background: #121212;
   color: #ffffff;
-  font-family: system-ui, -apple-system, sans-serif;
 }
 a {
   color: #8ab4f8;
@@ -50,9 +50,17 @@ a {
 a:visited {
   color: #c58af9;
 }
-.back-link {
-  display: inline-block;
-  margin-bottom: 12px;
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.page-heading {
+  margin: 0 0 8px 0;
+  font-size: 1.25rem;
 }
 .player-wrap {
   position: relative;
@@ -60,26 +68,52 @@ a:visited {
   max-width: 960px;
   aspect-ratio: 16 / 9;
   background: #000000;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
+  border: 1px solid #3a3a3a;
 }
 .player-wrap iframe {
   width: 100%;
   height: 100%;
   border: 0;
 }
-.meta-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
 }
-.meta-list li {
-  margin-bottom: 6px;
+#detail-table {
+  width: 100%;
+  max-width: 960px;
+  border-collapse: collapse;
+}
+#detail-table th,
+#detail-table td {
+  padding: 6px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid #3a3a3a;
+}
+#detail-table th {
+  width: 180px;
+  white-space: nowrap;
+  background: #1e1e1e;
+}
+#detail-table td.col-video {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.thumb {
+  display: block;
+  width: 120px;
+  height: auto;
 }
 </style>
 </head>
 <body>
-<a class="back-link" href="../">← Back to list</a>
-<h1>{{ page_title }}</h1>
+<div class="toolbar">
+  <a href="../">← Back to list</a>
+</div>
+<h1 class="page-heading">{{ page_title }}</h1>
 
 {% if yt_id %}
   {% set embed_src = "https://www.youtube.com/embed/" + yt_id %}
@@ -96,20 +130,71 @@ a:visited {
   </div>
 {% endif %}
 
-<ul class="meta-list">
-  {% if video_quality %}
-    <li><strong>Quality:</strong> {{ video_quality }}</li>
+{% set has_quality_col = false %}
+{% for key, value in item %}
+  {% if key == "Quality" %}
+    {% set has_quality_col = true %}
   {% endif %}
-  {% for key, value in item %}
-    {% if key != "slug" and key != "Video Title" and key != "Quality" and key != "Count" and value %}
-      {% set display_key = "Last Period" if key == "Last Round" else key %}
-      {% if key == "Video" %}
-        <li><strong>{{ display_key }}:</strong> <a href="{{ value }}" target="_blank" rel="noopener">{{ video_link_label }}</a></li>
-      {% else %}
-        <li><strong>{{ display_key }}:</strong> {{ value }}</li>
+{% endfor %}
+
+<div class="table-wrap">
+  <table id="detail-table">
+    <tbody>
+      <tr>
+        <th>Thumbnail</th>
+        <td>
+          {% if yt_id and item.Video %}
+            <a href="{{ item.Video }}" target="_blank" rel="noopener">
+              <img
+                class="thumb"
+                src="https://i.ytimg.com/vi/{{ yt_id }}/mqdefault.jpg"
+                alt="{{ item['School/Team'] }} thumbnail"
+                loading="lazy"
+              >
+            </a>
+          {% elseif yt_id %}
+            <img
+              class="thumb"
+              src="https://i.ytimg.com/vi/{{ yt_id }}/mqdefault.jpg"
+              alt="{{ item['School/Team'] }} thumbnail"
+              loading="lazy"
+            >
+          {% endif %}
+        </td>
+      </tr>
+      {% for key, value in item %}
+        {% if key != "slug" and key != "Video Title" and key != "Count" %}
+          {% set display_key = "Last Period" if key == "Last Round" else key %}
+          {% if key == "Video" %}
+            <tr>
+              <th>{{ display_key }}</th>
+              <td class="col-video">
+                {% if value %}
+                  <a href="{{ value }}" target="_blank" rel="noopener">{{ video_link_label }}</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% elseif key == "Quality" %}
+            <tr>
+              <th>{{ display_key }}</th>
+              <td>{{ video_quality }}</td>
+            </tr>
+          {% else %}
+            <tr>
+              <th>{{ display_key }}</th>
+              <td>{{ value }}</td>
+            </tr>
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+      {% if not has_quality_col and video_quality %}
+        <tr>
+          <th>Quality</th>
+          <td>{{ video_quality }}</td>
+        </tr>
       {% endif %}
-    {% endif %}
-  {% endfor %}
-</ul>
+    </tbody>
+  </table>
+</div>
 </body>
 </html>
