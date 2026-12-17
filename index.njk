@@ -87,7 +87,7 @@ button:hover {
   width: 100%;
   min-width: 75px;
   padding: 3px 5px;
-  white-normal: normal;
+  white-space: normal;
 }
 .sort-btn {
   padding: 2px 6px;
@@ -112,6 +112,13 @@ button:hover {
 <div class="table-wrap">
   <table id="data-table">
     <thead>
+      {% set csv_col_count = 0 %}
+      {% for key, value in wr[0] %}
+        {% if key != "slug" %}
+          {% set csv_col_count = csv_col_count + 1 %}
+        {% endif %}
+      {% endfor %}
+      {% set quality_col_idx = csv_col_count + 1 %}
       <tr id="header-filter-row">
         <th></th>
         {% for key, value in wr[0] %}
@@ -137,6 +144,25 @@ button:hover {
             </th>
           {% endif %}
         {% endfor %}
+        <th class="col-quality">
+          <div class="filter-cell">
+            <input
+              type="search"
+              class="col-filter"
+              data-col="{{ quality_col_idx }}"
+              placeholder="Quality..."
+              aria-label="Quality"
+            >
+            <button
+              type="button"
+              class="sort-btn"
+              data-col="{{ quality_col_idx }}"
+              data-sort-type="quality"
+              title="Sort by Quality"
+              aria-label="Sort by Quality"
+            >↕</button>
+          </div>
+        </th>
       </tr>
     </thead>
     <tbody>
@@ -150,6 +176,7 @@ button:hover {
           {% set yt_id = after_be.split("?")[0].split("&")[0] %}
         {% endif %}
         {% set video_label = titles[yt_id] if titles and yt_id and titles[yt_id] else row.Video %}
+        {% set video_quality = quality[yt_id] if quality and yt_id and quality[yt_id] else "" %}
         <tr>
           <td data-sort-value="{{ yt_id }}">
             {% if yt_id %}
@@ -167,11 +194,7 @@ button:hover {
             {% if key != "slug" %}
               <td
                 class="{% if key == 'Video' %}col-video{% endif %}"
-                {% if key == 'Video' %}
-                  data-sort-value="{{ video_label }}"
-                {% elseif 'quality' in key | lower or 'resolution' in key | lower %}
-                  data-sort-value="{{ value }}"
-                {% endif %}
+                {% if key == 'Video' %}data-sort-value="{{ video_label }}"{% endif %}
               >
                 {% if key == "Video" and value %}
                   <a href="{{ value }}" target="_blank" rel="noopener">{{ video_label }}</a>
@@ -181,6 +204,7 @@ button:hover {
               </td>
             {% endif %}
           {% endfor %}
+          <td class="col-quality" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
         </tr>
       {% endfor %}
     </tbody>
@@ -194,6 +218,36 @@ document.addEventListener("DOMContentLoaded", () => {
   const randomizeBtn = document.getElementById("randomize-rows");
   const inputs = Array.from(table.querySelectorAll(".col-filter"));
   const sortButtons = Array.from(table.querySelectorAll(".sort-btn"));
+
+  const NAMED_QUALITY_FALLBACKS = {
+    "8k": 4320,
+    "4k": 2160,
+    "uhd": 2160,
+    "2k": 1440,
+    "qhd": 1440,
+    "fhd": 1080,
+    "hd": 720,
+    "sd": 480
+  };
+
+  function getQualityScore(raw) {
+    const text = String(raw || "").trim().toLowerCase();
+    if (!text) return -1;
+
+    const pMatch = text.match(/(\d{3,4})p\b/);
+    if (pMatch) {
+      return Number(pMatch[1]);
+    }
+
+    for (const [label, score] of Object.entries(NAMED_QUALITY_FALLBACKS)) {
+      const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(text)) {
+        return score;
+      }
+    }
+
+    return 0;
+  }
 
   function applyFilters() {
     const active = inputs
@@ -222,11 +276,6 @@ document.addEventListener("DOMContentLoaded", () => {
     applyFilters();
   }
 
-  function parseResolution(val) {
-    const match = String(val || "").match(/(\d{3,4})p\b/i);
-    return match ? Number(match[1]) : null;
-  }
-
   inputs.forEach((input) => {
     input.addEventListener("input", applyFilters);
   });
@@ -248,6 +297,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let lastCol = null;
   sortButtons.forEach((btn) => {
     const colIdx = Number(btn.dataset.col);
+    const isQuality = btn.dataset.sortType === "quality";
     btn.addEventListener("click", () => {
       if (lastCol === colIdx) {
         sortDir *= -1;
@@ -262,14 +312,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
         const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
 
-        const aRes = parseResolution(aVal);
-        const bRes = parseResolution(bVal);
-        if (aRes !== null || bRes !== null) {
-          const numA = aRes ?? -1;
-          const numB = bRes ?? -1;
-          if (numA !== numB) {
-            return (numA - numB) * sortDir;
-          }
+        if (isQuality) {
+          return (getQualityScore(aVal) - getQualityScore(bVal)) * sortDir;
         }
 
         return aVal.localeCompare(bVal, undefined, { numeric: true }) * sortDir;
