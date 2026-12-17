@@ -1,4 +1,5 @@
 import csv
+import html
 import json
 import os
 import random
@@ -18,7 +19,7 @@ def extract_yt_id(url: str) -> str | None:
     return m.group(1) if m else None
 
 
-def fetch_title(yt_id: str) -> str:
+def fetch_title_oembed(yt_id: str) -> str:
     watch_url = f"https://www.youtube.com/watch?v={yt_id}"
     oembed_url = (
         "https://www.youtube.com/oembed?url="
@@ -32,6 +33,38 @@ def fetch_title(yt_id: str) -> str:
             return (data.get("title") or "").strip()
     except Exception:
         return ""
+
+
+def fetch_title_watch_page(yt_id: str) -> str:
+    watch_url = f"https://www.youtube.com/watch?v={yt_id}"
+    try:
+        req = urllib.request.Request(
+            watch_url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            page_html = resp.read().decode("utf-8", errors="ignore")
+        m = re.search(r"<title[^>]*>(.*?)</title>", page_html, re.IGNORECASE | re.DOTALL)
+        if not m:
+            return ""
+        raw_title = html.unescape(m.group(1)).strip()
+        if raw_title.endswith(" - YouTube"):
+            raw_title = raw_title[: -len(" - YouTube")].strip()
+        if raw_title.lower() in {"", "youtube", "before you continue to youtube"}:
+            return ""
+        return raw_title
+    except Exception:
+        return ""
+
+
+def fetch_title(yt_id: str) -> str:
+    title = fetch_title_oembed(yt_id)
+    if title:
+        return title
+    return fetch_title_watch_page(yt_id)
 
 
 def main():
@@ -60,7 +93,7 @@ def main():
         with open(TITLES_PATH, "w", encoding="utf-8") as f:
             json.dump(titles, f, indent=2, sort_keys=True)
         if idx < len(missing):
-            time.sleep(random.uniform(0.5, 1.2))
+            time.sleep(random.uniform(0.6, 1.4))
 
 
 if __name__ == "__main__":
