@@ -22,7 +22,8 @@ a:visited {
   color: #c58af9;
 }
 button,
-input {
+input,
+select {
   background: #1e1e1e;
   color: #ffffff;
   border: 1px solid #555555;
@@ -78,10 +79,31 @@ button:hover {
 #data-table th.col-video .col-filter {
   min-width: 120px;
 }
+.video-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-height: 1.35;
+  max-height: 67.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .filter-cell {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+.range-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-width: 82px;
+}
+.range-input {
+  width: 100%;
+  padding: 2px 4px;
+  font-size: 0.8rem;
 }
 .col-filter {
   width: 100%;
@@ -102,6 +124,19 @@ button:hover {
 </style>
 </head>
 <body>
+{% set state_abbr_map = {
+  "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA",
+  "colorado": "CO", "connecticut": "CT", "delaware": "DE", "florida": "FL", "georgia": "GA",
+  "hawaii": "HI", "idaho": "ID", "illinois": "IL", "indiana": "IN", "iowa": "IA",
+  "kansas": "KS", "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD",
+  "massachusetts": "MA", "michigan": "MI", "minnesota": "MN", "mississippi": "MS", "missouri": "MO",
+  "montana": "MT", "nebraska": "NE", "nevada": "NV", "new hampshire": "NH", "new jersey": "NJ",
+  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", "ohio": "OH",
+  "oklahoma": "OK", "oregon": "OR", "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC",
+  "south dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT", "vermont": "VT",
+  "virginia": "VA", "washington": "WA", "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY",
+  "district of columbia": "DC"
+} %}
 <div class="toolbar">
   <div class="toolbar-left">
     <button type="button" id="reset-filters">Reset Filters</button>
@@ -120,15 +155,50 @@ button:hover {
           {% if key != "slug" and key != "Video Title" and key != "Count" %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
+            {% set is_year = key == "Year" %}
+            {% set is_date_added = key == "Date Added" %}
             <th class="{% if key == 'Video' %}col-video{% endif %}{% if is_quality %} col-quality{% endif %}">
               <div class="filter-cell">
-                <input
-                  type="search"
-                  class="col-filter"
-                  data-col="{{ col_idx }}"
-                  placeholder="{{ display_key }}..."
-                  aria-label="{{ display_key }}"
-                >
+                {% if is_year %}
+                  <div class="range-filter" data-range-type="year" data-col="{{ col_idx }}">
+                    <input type="number" class="range-input range-min" placeholder="Min Yr" aria-label="Min Year">
+                    <input type="number" class="range-input range-max" placeholder="Max Yr" aria-label="Max Year">
+                  </div>
+                {% elseif is_date_added %}
+                  <div class="range-filter" data-range-type="date" data-col="{{ col_idx }}">
+                    <input type="date" class="range-input range-min" title="From Date Added" aria-label="From Date Added">
+                    <input type="date" class="range-input range-max" title="To Date Added" aria-label="To Date Added">
+                  </div>
+                {% elseif is_quality %}
+                  <div class="range-filter" data-range-type="quality" data-col="{{ col_idx }}">
+                    <select class="range-input range-min" aria-label="Min Quality">
+                      <option value="">Min Q</option>
+                      <option value="360">360p</option>
+                      <option value="480">480p</option>
+                      <option value="720">720p</option>
+                      <option value="1080">1080p</option>
+                      <option value="1440">1440p</option>
+                      <option value="2160">4K</option>
+                    </select>
+                    <select class="range-input range-max" aria-label="Max Quality">
+                      <option value="">Max Q</option>
+                      <option value="360">360p</option>
+                      <option value="480">480p</option>
+                      <option value="720">720p</option>
+                      <option value="1080">1080p</option>
+                      <option value="1440">1440p</option>
+                      <option value="2160">4K</option>
+                    </select>
+                  </div>
+                {% else %}
+                  <input
+                    type="search"
+                    class="col-filter"
+                    data-col="{{ col_idx }}"
+                    placeholder="{{ display_key }}..."
+                    aria-label="{{ display_key }}"
+                  >
+                {% endif %}
                 <button
                   type="button"
                   class="sort-btn"
@@ -176,9 +246,15 @@ button:hover {
               {% if key == "Video" %}
                 <td class="col-video" data-sort-value="{{ video_label }}">
                   {% if value %}
-                    <a href="{{ value }}" target="_blank" rel="noopener">{{ video_label }}</a>
+                    <div class="video-clamp">
+                      <a href="{{ value }}" target="_blank" rel="noopener" title="{{ video_label }}">{{ video_label }}</a>
+                    </div>
                   {% endif %}
                 </td>
+              {% elseif key == "State" %}
+                {% set state_key = (value or "") | trim | lower %}
+                {% set state_display = state_abbr_map[state_key] if state_abbr_map[state_key] else value %}
+                <td data-sort-value="{{ state_display }}">{{ state_display }}</td>
               {% elseif key == "Quality" %}
                 <td class="col-quality" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
               {% else %}
@@ -199,6 +275,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const resetBtn = document.getElementById("reset-filters");
   const randomizeBtn = document.getElementById("randomize-rows");
   const inputs = Array.from(table.querySelectorAll(".col-filter"));
+  const rangeFilters = Array.from(table.querySelectorAll(".range-filter"));
   const sortButtons = Array.from(table.querySelectorAll(".sort-btn"));
 
   const NAMED_QUALITY_FALLBACKS = {
@@ -231,20 +308,74 @@ document.addEventListener("DOMContentLoaded", () => {
     return 0;
   }
 
+  function parseDateAdded(raw) {
+    const text = String(raw || "").trim();
+    if (!text) return NaN;
+    const parts = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+    if (parts) {
+      const month = Number(parts[1]) - 1;
+      const day = Number(parts[2]);
+      let year = Number(parts[3]);
+      if (year < 100) year += 2000;
+      return new Date(year, month, day).getTime();
+    }
+    const isoParts = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoParts) {
+      return new Date(Number(isoParts[1]), Number(isoParts[2]) - 1, Number(isoParts[3])).getTime();
+    }
+    return Date.parse(text);
+  }
+
   function applyFilters() {
-    const active = inputs
+    const activeText = inputs
       .map((input) => ({
         colIdx: Number(input.dataset.col),
         query: input.value.trim().toLowerCase()
       }))
       .filter((f) => f.query.length > 0);
 
+    const activeRanges = rangeFilters
+      .map((wrap) => ({
+        colIdx: Number(wrap.dataset.col),
+        type: wrap.dataset.rangeType,
+        min: wrap.querySelector(".range-min")?.value.trim() || "",
+        max: wrap.querySelector(".range-max")?.value.trim() || ""
+      }))
+      .filter((r) => r.min !== "" || r.max !== "");
+
     Array.from(tbody.rows).forEach((row) => {
-      const matchesAll = active.every((f) => {
+      const matchesText = activeText.every((f) => {
         const cellText = (row.cells[f.colIdx]?.textContent || "").toLowerCase();
         return cellText.includes(f.query);
       });
-      row.style.display = matchesAll ? "" : "none";
+
+      const matchesRanges = activeRanges.every((r) => {
+        const cellText = (row.cells[r.colIdx]?.textContent || "").trim();
+        if (r.type === "year") {
+          const val = Number(cellText);
+          if (!cellText || Number.isNaN(val)) return false;
+          if (r.min !== "" && val < Number(r.min)) return false;
+          if (r.max !== "" && val > Number(r.max)) return false;
+          return true;
+        }
+        if (r.type === "date") {
+          const val = parseDateAdded(cellText);
+          if (Number.isNaN(val)) return false;
+          if (r.min !== "" && val < parseDateAdded(r.min)) return false;
+          if (r.max !== "" && val > parseDateAdded(r.max)) return false;
+          return true;
+        }
+        if (r.type === "quality") {
+          const val = getQualityScore(cellText);
+          if (val <= 0) return false;
+          if (r.min !== "" && val < Number(r.min)) return false;
+          if (r.max !== "" && val > Number(r.max)) return false;
+          return true;
+        }
+        return true;
+      });
+
+      row.style.display = matchesText && matchesRanges ? "" : "none";
     });
   }
 
@@ -262,10 +393,22 @@ document.addEventListener("DOMContentLoaded", () => {
     input.addEventListener("input", applyFilters);
   });
 
+  rangeFilters.forEach((wrap) => {
+    wrap.querySelectorAll(".range-input").forEach((el) => {
+      el.addEventListener("input", applyFilters);
+      el.addEventListener("change", applyFilters);
+    });
+  });
+
   if (resetBtn) {
     resetBtn.addEventListener("click", () => {
       inputs.forEach((input) => {
         input.value = "";
+      });
+      rangeFilters.forEach((wrap) => {
+        wrap.querySelectorAll(".range-input").forEach((el) => {
+          el.value = "";
+        });
       });
       applyFilters();
     });
@@ -312,26 +455,41 @@ document.addEventListener("DOMContentLoaded", () => {
         filterValues[input.dataset.col] = input.value;
       }
     });
+    const rangeValues = {};
+    rangeFilters.forEach((wrap) => {
+      const min = wrap.querySelector(".range-min")?.value || "";
+      const max = wrap.querySelector(".range-max")?.value || "";
+      if (min || max) {
+        rangeValues[wrap.dataset.col] = { min, max };
+      }
+    });
     const rowOrder = Array.from(tbody.rows).map((row) => row.dataset.slug || "");
-    sessionStorage.setItem("wrListState", JSON.stringify({ filterValues, rowOrder }));
+    const visibleSlugs = Array.from(tbody.rows)
+      .filter((row) => row.style.display !== "none")
+      .map((row) => row.dataset.slug || "")
+      .filter(Boolean);
+    sessionStorage.setItem(
+      "wrListState",
+      JSON.stringify({ filterValues, rangeValues, rowOrder, visibleSlugs })
+    );
   }
-  
+
   tbody.addEventListener("click", (e) => {
     if (e.target.closest("a[href^='./']")) {
       saveListState();
     }
   });
-  
+
   function restoreListState() {
     const shouldRestore = sessionStorage.getItem("wrRestoreList") === "1";
     sessionStorage.removeItem("wrRestoreList");
     if (!shouldRestore) return false;
-  
+
     const raw = sessionStorage.getItem("wrListState");
     if (!raw) return false;
-  
+
     try {
-      const { filterValues, rowOrder } = JSON.parse(raw);
+      const { filterValues, rangeValues, rowOrder } = JSON.parse(raw);
       if (Array.isArray(rowOrder) && rowOrder.length > 0) {
         const rowMap = new Map(
           Array.from(tbody.rows).map((row) => [row.dataset.slug || "", row])
@@ -346,13 +504,22 @@ document.addEventListener("DOMContentLoaded", () => {
           input.value = filterValues[input.dataset.col] || "";
         });
       }
+      if (rangeValues && typeof rangeValues === "object") {
+        rangeFilters.forEach((wrap) => {
+          const saved = rangeValues[wrap.dataset.col];
+          const minEl = wrap.querySelector(".range-min");
+          const maxEl = wrap.querySelector(".range-max");
+          if (minEl) minEl.value = saved?.min || "";
+          if (maxEl) maxEl.value = saved?.max || "";
+        });
+      }
       applyFilters();
       return true;
     } catch (_) {
       return false;
     }
   }
-  
+
   if (!restoreListState()) {
     shuffleRows();
   }
