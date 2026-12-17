@@ -29,9 +29,35 @@ permalink: "/{{ item.slug }}/"
 {% endif %}
 {% set raw_title = (item["Video Title"] or "") | trim %}
 {% set clean_title = "" if raw_title in ["", "- YouTube"] else raw_title %}
-{% set page_title = clean_title if clean_title else (item["School/Team"] or "Match") %}
 {% set video_link_label = clean_title if clean_title else item.Video %}
 {% set video_quality = (item.Quality or "") | trim %}
+
+{% set school = (item["School/Team"] or "") | trim %}
+{% set state = (item["State"] or "") | trim %}
+{% set result = (item["Win / Loss"] or "") | trim %}
+{% set pin_raw = (item["Pin?"] or "") | trim | lower %}
+{% set pin_text = "Pin" if pin_raw == "y" else "" %}
+{% set year = (item["Year"] or "") | trim %}
+
+{% set left_part = school %}
+{% if state %}
+  {% set left_part = (left_part + ", " + state) if left_part else state %}
+{% endif %}
+{% set right_parts = [] %}
+{% if result %}{% set right_parts = (right_parts.push(result), right_parts) %}{% endif %}
+{% if pin_text %}{% set right_parts = (right_parts.push(pin_text), right_parts) %}{% endif %}
+{% if year %}{% set right_parts = (right_parts.push(year), right_parts) %}{% endif %}
+{% set right_part = right_parts | join(" ") %}
+
+{% if left_part and right_part %}
+  {% set page_title = left_part + " - " + right_part %}
+{% elseif left_part %}
+  {% set page_title = left_part %}
+{% elseif right_part %}
+  {% set page_title = right_part %}
+{% else %}
+  {% set page_title = "Match" %}
+{% endif %}
 <title>{{ page_title }}</title>
 <style>
 * {
@@ -102,11 +128,6 @@ a:visited {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.thumb {
-  display: block;
-  width: 120px;
-  height: auto;
-}
 </style>
 </head>
 <body>
@@ -140,28 +161,6 @@ a:visited {
 <div class="table-wrap">
   <table id="detail-table">
     <tbody>
-      <tr>
-        <th>Thumbnail</th>
-        <td>
-          {% if yt_id and item.Video %}
-            <a href="{{ item.Video }}" target="_blank" rel="noopener">
-              <img
-                class="thumb"
-                src="https://i.ytimg.com/vi/{{ yt_id }}/mqdefault.jpg"
-                alt="{{ item['School/Team'] }} thumbnail"
-                loading="lazy"
-              >
-            </a>
-          {% elseif yt_id %}
-            <img
-              class="thumb"
-              src="https://i.ytimg.com/vi/{{ yt_id }}/mqdefault.jpg"
-              alt="{{ item['School/Team'] }} thumbnail"
-              loading="lazy"
-            >
-          {% endif %}
-        </td>
-      </tr>
       {% for key, value in item %}
         {% if key != "slug" and key != "Video Title" and key != "Count" %}
           {% set display_key = "Last Period" if key == "Last Round" else key %}
