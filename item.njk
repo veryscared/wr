@@ -30,6 +30,7 @@ permalink: "/{{ item.slug }}/"
 {% set raw_title = (item["Video Title"] or "") | trim %}
 {% set clean_title = "" if raw_title in ["", "- YouTube"] else raw_title %}
 {% set page_title = clean_title if clean_title else (item["School/Team"] or "Match") %}
+{% set video_link_label = clean_title if clean_title else item.Video %}
 {% set video_quality = (item.Quality or "") | trim %}
 <title>{{ page_title }}</title>
 <style>
@@ -100,10 +101,10 @@ a:visited {
     <li><strong>Quality:</strong> {{ video_quality }}</li>
   {% endif %}
   {% for key, value in item %}
-    {% if key != "slug" and key != "Video Title" and key != "Quality" and value %}
+    {% if key != "slug" and key != "Video Title" and key != "Quality" and key != "Count" and value %}
       {% set display_key = "Last Period" if key == "Last Round" else key %}
       {% if key == "Video" %}
-        <li><strong>{{ display_key }}:</strong> <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a></li>
+        <li><strong>{{ display_key }}:</strong> <a href="{{ value }}" target="_blank" rel="noopener">{{ video_link_label }}</a></li>
       {% else %}
         <li><strong>{{ display_key }}:</strong> {{ value }}</li>
       {% endif %}
