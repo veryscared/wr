@@ -30,7 +30,8 @@ def fetch_title_oembed(yt_id: str) -> str:
         req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            return (data.get("title") or "").strip()
+            title = (data.get("title") or "").strip()
+            return "" if title in {"", "- YouTube"} else title
     except Exception:
         return ""
 
@@ -53,7 +54,7 @@ def fetch_title_watch_page(yt_id: str) -> str:
         raw_title = html.unescape(m.group(1)).strip()
         if raw_title.endswith(" - YouTube"):
             raw_title = raw_title[: -len(" - YouTube")].strip()
-        if raw_title.lower() in {"", "-", "youtube", "before you continue to youtube"}:
+        if raw_title.lower() in {"", "-", "- youtube", "youtube", "before you continue to youtube"}:
             return ""
         return raw_title
     except Exception:
@@ -74,6 +75,13 @@ def main():
         with open(TITLES_PATH, "r", encoding="utf-8") as f:
             titles = json.load(f)
 
+    # Clean up any legacy "- YouTube" entries so they fall back to URL or manual edits
+    cleaned_legacy = False
+    for k, v in list(titles.items()):
+        if isinstance(v, str) and v.strip() in {"- YouTube", "-"}:
+            titles[k] = ""
+            cleaned_legacy = True
+
     unique_ids = []
     seen = set()
     with open(CSV_PATH, "r", encoding="utf-8-sig", newline="") as f:
@@ -83,20 +91,16 @@ def main():
                 seen.add(yt_id)
                 unique_ids.append(yt_id)
 
-    missing = [yt_id for yt_id in unique_ids if not titles.get(yt_id)]
-    print(f"Unique videos: {len(unique_ids)} | Missing titles: {len(missing)}")
+    unseen_ids = [yt_id for yt_id in unique_ids if yt_id not in titles]
+    print(f"Unique videos: {len(unique_ids)} | New video IDs: {len(unseen_ids)}")
 
-    updated = False
-    for idx, yt_id in enumerate(missing, 1):
+    updated = cleaned_legacy
+    for idx, yt_id in enumerate(unseen_ids, 1):
         title = fetch_title(yt_id)
-        if title:
-            titles[yt_id] = title
-            updated = True
-            print(f"[{idx}/{len(missing)}] {yt_id} -> {title}")
-        else:
-            titles.setdefault(yt_id, "")
-            print(f"[{idx}/{len(missing)}] {yt_id} -> unavailable")
-        if idx < len(missing):
+        titles[yt_id] = title
+        updated = True
+        print(f"[{idx}/{len(unseen_ids)}] {yt_id} -> {title or 'unavailable'}")
+        if idx < len(unseen_ids):
             time.sleep(random.uniform(0.6, 1.4))
 
     if updated:
