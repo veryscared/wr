@@ -109,6 +109,7 @@ button:hover {
   </div>
   <span class="last-update">Updated: 12/16/26</span>
 </div>
+{% if wr and wr.length > 0 %}
 <div class="table-wrap">
   <table id="data-table">
     <thead>
@@ -175,7 +176,9 @@ button:hover {
           {% set after_be = row.Video.split("youtu.be/")[1] %}
           {% set yt_id = after_be.split("?")[0].split("&")[0] %}
         {% endif %}
-        {% set video_label = titles[yt_id] if titles and yt_id and titles[yt_id] else row.Video %}
+        {% set raw_title = titles[yt_id] if titles and yt_id and titles[yt_id] else "" %}
+        {% set clean_title = "" if (raw_title | trim) in ["", "- YouTube"] else (raw_title | trim) %}
+        {% set video_label = clean_title if clean_title else row.Video %}
         {% set video_quality = quality[yt_id] if quality and yt_id and quality[yt_id] else "" %}
         <tr>
           <td data-sort-value="{{ yt_id }}">
@@ -213,6 +216,7 @@ button:hover {
 <script>
 document.addEventListener("DOMContentLoaded", () => {
   const table = document.getElementById("data-table");
+  if (!table) return;
   const tbody = table.querySelector("tbody");
   const resetBtn = document.getElementById("reset-filters");
   const randomizeBtn = document.getElementById("randomize-rows");
@@ -326,5 +330,8 @@ document.addEventListener("DOMContentLoaded", () => {
   shuffleRows();
 });
 </script>
+{% else %}
+<p>No wrestling entries found in data.</p>
+{% endif %}
 </body>
 </html>
