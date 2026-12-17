@@ -87,7 +87,7 @@ button:hover {
   width: 100%;
   min-width: 75px;
   padding: 3px 5px;
-  white-space: normal;
+  white-normal: normal;
 }
 .sort-btn {
   padding: 2px 6px;
@@ -167,7 +167,11 @@ button:hover {
             {% if key != "slug" %}
               <td
                 class="{% if key == 'Video' %}col-video{% endif %}"
-                {% if key == 'Video' %}data-sort-value="{{ video_label }}"{% endif %}
+                {% if key == 'Video' %}
+                  data-sort-value="{{ video_label }}"
+                {% elseif 'quality' in key | lower or 'resolution' in key | lower %}
+                  data-sort-value="{{ value }}"
+                {% endif %}
               >
                 {% if key == "Video" and value %}
                   <a href="{{ value }}" target="_blank" rel="noopener">{{ video_label }}</a>
@@ -208,6 +212,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function shuffleRows() {
+    const rows = Array.from(tbody.rows);
+    for (let i = rows.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [rows[i], rows[j]] = [rows[j], rows[i]];
+    }
+    rows.forEach((row) => tbody.appendChild(row));
+    applyFilters();
+  }
+
+  function parseResolution(val) {
+    const match = String(val || "").match(/(\d{3,4})p\b/i);
+    return match ? Number(match[1]) : null;
+  }
+
   inputs.forEach((input) => {
     input.addEventListener("input", applyFilters);
   });
@@ -222,15 +241,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   if (randomizeBtn) {
-    randomizeBtn.addEventListener("click", () => {
-      const rows = Array.from(tbody.rows);
-      for (let i = rows.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [rows[i], rows[j]] = [rows[j], rows[i]];
-      }
-      rows.forEach((row) => tbody.appendChild(row));
-      applyFilters();
-    });
+    randomizeBtn.addEventListener("click", shuffleRows);
   }
 
   let sortDir = 1;
@@ -250,12 +261,25 @@ document.addEventListener("DOMContentLoaded", () => {
         const bCell = b.cells[colIdx];
         const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
         const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
+
+        const aRes = parseResolution(aVal);
+        const bRes = parseResolution(bVal);
+        if (aRes !== null || bRes !== null) {
+          const numA = aRes ?? -1;
+          const numB = bRes ?? -1;
+          if (numA !== numB) {
+            return (numA - numB) * sortDir;
+          }
+        }
+
         return aVal.localeCompare(bVal, undefined, { numeric: true }) * sortDir;
       });
       rows.forEach((row) => tbody.appendChild(row));
       applyFilters();
     });
   });
+
+  shuffleRows();
 });
 </script>
 </body>
