@@ -1,8 +1,10 @@
 import csv
 import json
 import os
+import random
 import re
 import subprocess
+import time
 
 CSV_PATH = "_data/wr.csv"
 JSON_PATH = "_data/quality.json"
@@ -64,6 +66,8 @@ def main():
         print(f"[{idx}/{len(missing)}] {yt_id} -> {res or 'unavailable'}")
         with open(JSON_PATH, "w", encoding="utf-8") as f:
             json.dump(cache, f, indent=2, sort_keys=True)
+        if idx < len(missing):
+            time.sleep(random.uniform(1.5, 3.0))
 
 
 if __name__ == "__main__":
