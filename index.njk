@@ -117,7 +117,7 @@ button:hover {
       <tr id="header-filter-row">
         <th></th>
         {% for key, value in wr[0] %}
-          {% if key != "slug" and key != "Video Title" %}
+          {% if key != "slug" and key != "Video Title" and key != "Count" %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
             <th class="{% if key == 'Video' %}col-video{% endif %}{% if is_quality %} col-quality{% endif %}">
@@ -172,7 +172,7 @@ button:hover {
             {% endif %}
           </td>
           {% for key, value in row %}
-            {% if key != "slug" and key != "Video Title" %}
+            {% if key != "slug" and key != "Video Title" and key != "Count" %}
               {% if key == "Video" %}
                 <td class="col-video" data-sort-value="{{ video_label }}">
                   {% if value %}
