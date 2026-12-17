@@ -158,7 +158,7 @@ button:hover {
         {% set clean_title = "" if raw_title in ["", "- YouTube"] else raw_title %}
         {% set video_label = clean_title if clean_title else row.Video %}
         {% set video_quality = (row.Quality or "") | trim %}
-        <tr>
+        <tr data-slug="{{ row.slug }}">
           <td data-sort-value="{{ yt_id }}">
             {% if yt_id %}
               <a href="./{{ row.slug }}/">
@@ -305,7 +305,57 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  shuffleRows();
+  function saveListState() {
+    const filterValues = {};
+    inputs.forEach((input) => {
+      if (input.value) {
+        filterValues[input.dataset.col] = input.value;
+      }
+    });
+    const rowOrder = Array.from(tbody.rows).map((row) => row.dataset.slug || "");
+    sessionStorage.setItem("wrListState", JSON.stringify({ filterValues, rowOrder }));
+  }
+  
+  tbody.addEventListener("click", (e) => {
+    if (e.target.closest("a[href^='./']")) {
+      saveListState();
+    }
+  });
+  
+  function restoreListState() {
+    const shouldRestore = sessionStorage.getItem("wrRestoreList") === "1";
+    sessionStorage.removeItem("wrRestoreList");
+    if (!shouldRestore) return false;
+  
+    const raw = sessionStorage.getItem("wrListState");
+    if (!raw) return false;
+  
+    try {
+      const { filterValues, rowOrder } = JSON.parse(raw);
+      if (Array.isArray(rowOrder) && rowOrder.length > 0) {
+        const rowMap = new Map(
+          Array.from(tbody.rows).map((row) => [row.dataset.slug || "", row])
+        );
+        rowOrder.forEach((slug) => {
+          const row = rowMap.get(slug);
+          if (row) tbody.appendChild(row);
+        });
+      }
+      if (filterValues && typeof filterValues === "object") {
+        inputs.forEach((input) => {
+          input.value = filterValues[input.dataset.col] || "";
+        });
+      }
+      applyFilters();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  
+  if (!restoreListState()) {
+    shuffleRows();
+  }
 });
 </script>
 {% else %}
