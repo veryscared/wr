@@ -46,7 +46,7 @@ permalink: "/{{ item.slug }}/"
 {% set right_parts = [] %}
 {% if result %}{% set right_parts = (right_parts.push(result), right_parts) %}{% endif %}
 {% if pin_text %}{% set right_parts = (right_parts.push(pin_text), right_parts) %}{% endif %}
-{% if year %}{% set right_parts = (right_parts.push(year), right_parts) %}{% endif %}
+{% if year %}{% set right_parts = (right_parts.push("(" + year + ")"), right_parts) %}{% endif %}
 {% set right_part = right_parts | join(" ") %}
 
 {% if left_part and right_part %}
@@ -81,6 +81,8 @@ a:visited {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  width: 100%;
+  max-width: 960px;
   margin-bottom: 8px;
   flex-wrap: wrap;
 }
@@ -132,7 +134,8 @@ a:visited {
 </head>
 <body>
 <div class="toolbar">
-  <a href="../">← Back to list</a>
+  <a id="back-to-list" href="../">← Back to list</a>
+  <a id="random-next" href="#">Random next video →</a>
 </div>
 <h1 class="page-heading">{{ page_title }}</h1>
 
@@ -195,5 +198,32 @@ a:visited {
     </tbody>
   </table>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const allSlugs = [
+    {%- for row in wr -%}
+      {%- if row.slug and row.slug != item.slug -%}"{{ row.slug }}",{%- endif -%}
+    {%- endfor -%}
+  ];
+  const randomLink = document.getElementById("random-next");
+  if (randomLink && allSlugs.length > 0) {
+    randomLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      const pick = allSlugs[Math.floor(Math.random() * allSlugs.length)];
+      window.location.href = `../${pick}/`;
+    });
+  } else if (randomLink) {
+    randomLink.style.display = "none";
+  }
+
+  const backLink = document.getElementById("back-to-list");
+  if (backLink) {
+    backLink.addEventListener("click", () => {
+      sessionStorage.setItem("wrRestoreList", "1");
+    });
+  }
+});
+</script>
 </body>
 </html>
