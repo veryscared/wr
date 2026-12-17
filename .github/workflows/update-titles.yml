@@ -1,0 +1,33 @@
+name: Update Video Titles
+
+on:
+  push:
+    paths:
+      - "_data/wr.csv"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-titles:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Fetch missing video titles
+        run: python fetch_titles.py
+
+      - name: Commit updated titles.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add _data/titles.json
+          git diff --staged --quiet || git commit -m "Update video titles in titles.json"
+          git push
