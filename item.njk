@@ -30,6 +30,9 @@ permalink: "/{{ row.slug }}/"
     a:visited {
       color: #c58af9;
     }
+    .watch-bar {
+      margin-bottom: 8px;
+    }
     .video-wrap {
       position: relative;
       width: 100%;
@@ -76,10 +79,16 @@ permalink: "/{{ row.slug }}/"
     {% set start_sec = raw_t | replace("s", "") %}
   {% endif %}
 
+  {% if row.Video %}
+    <div class="watch-bar">
+      <a href="{{ row.Video }}" target="_blank" rel="noopener">Watch on YouTube</a>
+    </div>
+  {% endif %}
+
   {% if yt_id %}
     <div class="video-wrap">
       <iframe
-        src="https://www.youtube.com/embed/{{ yt_id }}{% if start_sec %}?start={{ start_sec }}{% endif %}"
+        src="https://www.youtube.com/embed/{{ yt_id }}?controls=1&rel=0{% if start_sec %}&start={{ start_sec }}{% endif %}"
         title="{{ page_title }}"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
         allowfullscreen
@@ -104,6 +113,12 @@ permalink: "/{{ row.slug }}/"
           </tr>
         {% endif %}
       {% endfor %}
+      {% if quality and yt_id and quality[yt_id] %}
+        <tr>
+          <th>Quality</th>
+          <td>{{ quality[yt_id] }}</td>
+        </tr>
+      {% endif %}
     </tbody>
   </table>
 </body>
