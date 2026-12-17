@@ -10,6 +10,19 @@ permalink: "/{{ item.slug }}/"
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{% set state_abbr_map = {
+  "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA",
+  "colorado": "CO", "connecticut": "CT", "delaware": "DE", "florida": "FL", "georgia": "GA",
+  "hawaii": "HI", "idaho": "ID", "illinois": "IL", "indiana": "IN", "iowa": "IA",
+  "kansas": "KS", "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD",
+  "massachusetts": "MA", "michigan": "MI", "minnesota": "MN", "mississippi": "MS", "missouri": "MO",
+  "montana": "MT", "nebraska": "NE", "nevada": "NV", "new hampshire": "NH", "new jersey": "NJ",
+  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", "ohio": "OH",
+  "oklahoma": "OK", "oregon": "OR", "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC",
+  "south dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT", "vermont": "VT",
+  "virginia": "VA", "washington": "WA", "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY",
+  "district of columbia": "DC"
+} %}
 {% set yt_id = "" %}
 {% set start_sec = "" %}
 {% if item.Video and "v=" in item.Video %}
@@ -33,7 +46,9 @@ permalink: "/{{ item.slug }}/"
 {% set video_quality = (item.Quality or "") | trim %}
 
 {% set school = (item["School/Team"] or "") | trim %}
-{% set state = (item["State"] or "") | trim %}
+{% set state_full = (item["State"] or "") | trim %}
+{% set state_lower = state_full | lower %}
+{% set state = state_abbr_map[state_lower] if state_abbr_map[state_lower] else state_full %}
 {% set result = (item["Win / Loss"] or "") | trim %}
 {% set pin_raw = (item["Pin?"] or "") | trim | lower %}
 {% set pin_text = "Pin" if pin_raw == "y" else "" %}
@@ -135,7 +150,7 @@ a:visited {
 <body>
 <div class="toolbar">
   <a id="back-to-list" href="../">← Back to list</a>
-  <a id="random-next" href="#">Random next video →</a>
+  <a id="next-video" href="#">Next video →</a>
 </div>
 <h1 class="page-heading">{{ page_title }}</h1>
 
@@ -201,20 +216,41 @@ a:visited {
 
 <script>
 document.addEventListener("DOMContentLoaded", () => {
+  const currentSlug = "{{ item.slug }}";
   const allSlugs = [
     {%- for row in wr -%}
       {%- if row.slug and row.slug != item.slug -%}"{{ row.slug }}",{%- endif -%}
     {%- endfor -%}
   ];
-  const randomLink = document.getElementById("random-next");
-  if (randomLink && allSlugs.length > 0) {
-    randomLink.addEventListener("click", (e) => {
-      e.preventDefault();
+
+  const nextLink = document.getElementById("next-video");
+  if (nextLink) {
+    let nextSlug = null;
+    try {
+      const raw = sessionStorage.getItem("wrListState");
+      if (raw) {
+        const { visibleSlugs } = JSON.parse(raw);
+        if (Array.isArray(visibleSlugs) && visibleSlugs.length > 0) {
+          const idx = visibleSlugs.indexOf(currentSlug);
+          if (idx !== -1 && idx + 1 < visibleSlugs.length) {
+            nextSlug = visibleSlugs[idx + 1];
+          }
+        }
+      }
+    } catch (_) {
+      // Fallback to random below
+    }
+
+    if (nextSlug) {
+      nextLink.textContent = "Next video →";
+      nextLink.href = `../${nextSlug}/`;
+    } else if (allSlugs.length > 0) {
       const pick = allSlugs[Math.floor(Math.random() * allSlugs.length)];
-      window.location.href = `../${pick}/`;
-    });
-  } else if (randomLink) {
-    randomLink.style.display = "none";
+      nextLink.textContent = "Random next video →";
+      nextLink.href = `../${pick}/`;
+    } else {
+      nextLink.style.display = "none";
+    }
   }
 
   const backLink = document.getElementById("back-to-list");
