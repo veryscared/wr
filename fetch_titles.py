@@ -53,7 +53,7 @@ def fetch_title_watch_page(yt_id: str) -> str:
         raw_title = html.unescape(m.group(1)).strip()
         if raw_title.endswith(" - YouTube"):
             raw_title = raw_title[: -len(" - YouTube")].strip()
-        if raw_title.lower() in {"", "youtube", "before you continue to youtube"}:
+        if raw_title.lower() in {"", "-", "youtube", "before you continue to youtube"}:
             return ""
         return raw_title
     except Exception:
@@ -86,14 +86,22 @@ def main():
     missing = [yt_id for yt_id in unique_ids if not titles.get(yt_id)]
     print(f"Unique videos: {len(unique_ids)} | Missing titles: {len(missing)}")
 
+    updated = False
     for idx, yt_id in enumerate(missing, 1):
         title = fetch_title(yt_id)
-        titles[yt_id] = title
-        print(f"[{idx}/{len(missing)}] {yt_id} -> {title or 'unavailable'}")
-        with open(TITLES_PATH, "w", encoding="utf-8") as f:
-            json.dump(titles, f, indent=2, sort_keys=True)
+        if title:
+            titles[yt_id] = title
+            updated = True
+            print(f"[{idx}/{len(missing)}] {yt_id} -> {title}")
+        else:
+            titles.setdefault(yt_id, "")
+            print(f"[{idx}/{len(missing)}] {yt_id} -> unavailable")
         if idx < len(missing):
             time.sleep(random.uniform(0.6, 1.4))
+
+    if updated:
+        with open(TITLES_PATH, "w", encoding="utf-8") as f:
+            json.dump(titles, f, indent=2, sort_keys=True)
 
 
 if __name__ == "__main__":
