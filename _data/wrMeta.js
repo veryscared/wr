@@ -1,4 +1,4 @@
-const { execSync } = require("child_process");
+import { execSync } from "child_process";
 
 function formatShortDate(date, timeZone = "America/Los_Angeles") {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -14,7 +14,7 @@ function formatShortDate(date, timeZone = "America/Los_Angeles") {
   return month && day && year ? `${month}/${day}/${year}` : null;
 }
 
-module.exports = function () {
+export default function () {
   try {
     const isoDate = execSync("git log -1 --format=%cI -- _data/wr.csv", {
       encoding: "utf8",
@@ -32,4 +32,4 @@ module.exports = function () {
   }
 
   return { lastUpdated: "12/17/26" };
-};
+}
