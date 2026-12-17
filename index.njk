@@ -107,63 +107,41 @@ button:hover {
     <button type="button" id="reset-filters">Reset Filters</button>
     <button type="button" id="randomize-rows">Randomize</button>
   </div>
-  <span class="last-update">Updated: {{ wrMeta.lastUpdated }}</span>
+  <span class="last-update">Updated: {{ wrMeta.lastUpdated if wrMeta and wrMeta.lastUpdated else "12/17/26" }}</span>
 </div>
-{% if wr and wr.length > 0 %}
+{% if wr and (wr | length) > 0 %}
 <div class="table-wrap">
   <table id="data-table">
     <thead>
-      {% set csv_col_count = 0 %}
-      {% for key, value in wr[0] %}
-        {% if key != "slug" %}
-          {% set csv_col_count = csv_col_count + 1 %}
-        {% endif %}
-      {% endfor %}
-      {% set quality_col_idx = csv_col_count + 1 %}
+      {% set col_idx = 1 %}
       <tr id="header-filter-row">
         <th></th>
         {% for key, value in wr[0] %}
-          {% if key != "slug" %}
+          {% if key != "slug" and key != "Video Title" %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
-            <th class="{% if key == 'Video' %}col-video{% endif %}">
+            {% set is_quality = key == "Quality" %}
+            <th class="{% if key == 'Video' %}col-video{% endif %}{% if is_quality %} col-quality{% endif %}">
               <div class="filter-cell">
                 <input
                   type="search"
                   class="col-filter"
-                  data-col="{{ loop.index0 }}"
+                  data-col="{{ col_idx }}"
                   placeholder="{{ display_key }}..."
                   aria-label="{{ display_key }}"
                 >
                 <button
                   type="button"
                   class="sort-btn"
-                  data-col="{{ loop.index0 }}"
+                  data-col="{{ col_idx }}"
+                  {% if is_quality %}data-sort-type="quality"{% endif %}
                   title="Sort by {{ display_key }}"
                   aria-label="Sort by {{ display_key }}"
                 >↕</button>
               </div>
             </th>
+            {% set col_idx = col_idx + 1 %}
           {% endif %}
         {% endfor %}
-        <th class="col-quality">
-          <div class="filter-cell">
-            <input
-              type="search"
-              class="col-filter"
-              data-col="{{ quality_col_idx }}"
-              placeholder="Quality..."
-              aria-label="Quality"
-            >
-            <button
-              type="button"
-              class="sort-btn"
-              data-col="{{ quality_col_idx }}"
-              data-sort-type="quality"
-              title="Sort by Quality"
-              aria-label="Sort by Quality"
-            >↕</button>
-          </div>
-        </th>
       </tr>
     </thead>
     <tbody>
@@ -176,10 +154,10 @@ button:hover {
           {% set after_be = row.Video.split("youtu.be/")[1] %}
           {% set yt_id = after_be.split("?")[0].split("&")[0] %}
         {% endif %}
-        {% set raw_title = titles[yt_id] if titles and yt_id and titles[yt_id] else "" %}
-        {% set clean_title = "" if (raw_title | trim) in ["", "- YouTube"] else (raw_title | trim) %}
+        {% set raw_title = (row["Video Title"] or "") | trim %}
+        {% set clean_title = "" if raw_title in ["", "- YouTube"] else raw_title %}
         {% set video_label = clean_title if clean_title else row.Video %}
-        {% set video_quality = quality[yt_id] if quality and yt_id and quality[yt_id] else "" %}
+        {% set video_quality = (row.Quality or "") | trim %}
         <tr>
           <td data-sort-value="{{ yt_id }}">
             {% if yt_id %}
@@ -194,20 +172,20 @@ button:hover {
             {% endif %}
           </td>
           {% for key, value in row %}
-            {% if key != "slug" %}
-              <td
-                class="{% if key == 'Video' %}col-video{% endif %}"
-                {% if key == 'Video' %}data-sort-value="{{ video_label }}"{% endif %}
-              >
-                {% if key == "Video" and value %}
-                  <a href="{{ value }}" target="_blank" rel="noopener">{{ video_label }}</a>
-                {% else %}
-                  {{ value }}
-                {% endif %}
-              </td>
+            {% if key != "slug" and key != "Video Title" %}
+              {% if key == "Video" %}
+                <td class="col-video" data-sort-value="{{ video_label }}">
+                  {% if value %}
+                    <a href="{{ value }}" target="_blank" rel="noopener">{{ video_label }}</a>
+                  {% endif %}
+                </td>
+              {% elseif key == "Quality" %}
+                <td class="col-quality" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
+              {% else %}
+                <td>{{ value }}</td>
+              {% endif %}
             {% endif %}
           {% endfor %}
-          <td class="col-quality" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
         </tr>
       {% endfor %}
     </tbody>
