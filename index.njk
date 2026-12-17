@@ -1,263 +1,34 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Wr</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      padding: 8px;
-      max-width: 100vw;
-      background: #121212;
-      color: #ffffff;
-    }
-    a {
-      color: #8ab4f8;
-    }
-    a:visited {
-      color: #c58af9;
-    }
-    button,
-    input {
-      background: #1e1e1e;
-      color: #ffffff;
-      border: 1px solid #555555;
-    }
-    button {
-      padding: 4px 8px;
-      cursor: pointer;
-    }
-    button:hover {
-      background: #2c2c2c;
-    }
-    .toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-      flex-wrap: wrap;
-    }
-    .toolbar-left {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    .last-update {
-      margin-left: auto;
-      white-space: nowrap;
-      font-size: 0.9rem;
-    }
-    .table-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow-x: auto;
-    }
-    #data-table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    #data-table th,
-    #data-table td {
-      padding: 6px;
-      text-align: left;
-      vertical-align: top;
-      white-space: nowrap;
-      border: 1px solid #3a3a3a;
-    }
-    #data-table th.col-video,
-    #data-table td.col-video {
-      white-space: normal;
-      overflow-wrap: anywhere;
-      max-width: 320px;
-    }
-    #data-table th.col-video .col-filter {
-      min-width: 120px;
-    }
-    .filter-cell {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .col-filter {
-      width: 100%;
-      min-width: 75px;
-      padding: 3px 5px;
-      white-space: normal;
-    }
-    .sort-btn {
-      padding: 2px 6px;
-      cursor: pointer;
-      flex: 0 0 auto;
-    }
-    .thumb {
-      display: block;
-      width: 120px;
-      height: auto;
-    }
-  </style>
-</head>
-<body>
-  <div class="toolbar">
-    <div class="toolbar-left">
-      <button type="button" id="reset-filters">Reset Filters</button>
-      <button type="button" id="randomize-rows">Randomize</button>
-    </div>
-    <span class="last-update">Updated: 12/16/26</span>
-  </div>
+name: Update Video Quality
 
-  <div class="table-wrap">
-    <table id="data-table">
-      <thead>
-        <tr id="header-filter-row">
-          <th></th>
-          {% set c_idx = 1 %}
-          {% for key, value in wr[0] %}
-            {% if key != "slug" %}
-              {% set display_key = "Last Period" if key == "Last Round" else key %}
-              <th class="{% if key == 'Video' %}col-video{% endif %}">
-                <div class="filter-cell">
-                  <input
-                    type="search"
-                    class="col-filter"
-                    data-col="{{ c_idx }}"
-                    placeholder="{{ display_key }}..."
-                    aria-label="{{ display_key }}"
-                  >
-                  <button
-                    type="button"
-                    class="sort-btn"
-                    data-col="{{ c_idx }}"
-                    title="Sort by {{ display_key }}"
-                    aria-label="Sort by {{ display_key }}"
-                  >↕</button>
-                </div>
-              </th>
-              {% set c_idx = c_idx + 1 %}
-            {% endif %}
-          {% endfor %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in wr %}
-        {% set yt_id = "" %}
-        {% if row.Video and "v=" in row.Video %}
-          {% set after_v = row.Video.split("v=")[1] %}
-          {% set yt_id = after_v.split("&")[0] %}
-        {% elseif row.Video and "youtu.be/" in row.Video %}
-          {% set after_be = row.Video.split("youtu.be/")[1] %}
-          {% set yt_id = after_be.split("?")[0].split("&")[0] %}
-        {% endif %}
-        <tr>
-          <td data-sort-value="{{ yt_id }}">
-            {% if yt_id %}
-              <a href="./{{ row.slug }}/">
-                <img
-                  class="thumb"
-                  src="https://i.ytimg.com/vi/{{ yt_id }}/mqdefault.jpg"
-                  alt="{{ row['School/Team'] }} thumbnail"
-                  loading="lazy"
-                >
-              </a>
-            {% endif %}
-          </td>
-          {% for key, value in row %}
-            {% if key != "slug" %}
-              <td class="{% if key == 'Video' %}col-video{% endif %}">
-                {% if key == "Video" and value %}
-                  <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
-                {% else %}
-                  {{ value }}
-                {% endif %}
-              </td>
-            {% endif %}
-          {% endfor %}
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+on:
+  push:
+    paths:
+      - "_data/wr.csv"
+  workflow_dispatch:
 
-  <script>
-    document.addEventListener("DOMContentLoaded", () => {
-      const table = document.getElementById("data-table");
-      const tbody = table.querySelector("tbody");
-      const resetBtn = document.getElementById("reset-filters");
-      const randomizeBtn = document.getElementById("randomize-rows");
-      const inputs = Array.from(table.querySelectorAll(".col-filter"));
-      const sortButtons = Array.from(table.querySelectorAll(".sort-btn"));
+permissions:
+  contents: write
 
-      function applyFilters() {
-        const active = inputs
-          .map((input) => ({
-            colIdx: Number(input.dataset.col),
-            query: input.value.trim().toLowerCase()
-          }))
-          .filter((f) => f.query.length > 0);
+jobs:
+  fetch-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-        Array.from(tbody.rows).forEach((row) => {
-          const matchesAll = active.every((f) => {
-            const cellText = (row.cells[f.colIdx]?.textContent || "").toLowerCase();
-            return cellText.includes(f.query);
-          });
-          row.style.display = matchesAll ? "" : "none";
-        });
-      }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-      inputs.forEach((input) => {
-        input.addEventListener("input", applyFilters);
-      });
+      - name: Install yt-dlp
+        run: pip install -U yt-dlp
 
-      if (resetBtn) {
-        resetBtn.addEventListener("click", () => {
-          inputs.forEach((input) => {
-            input.value = "";
-          });
-          applyFilters();
-        });
-      }
+      - name: Fetch missing video resolutions
+        run: python scripts/fetch_quality.py
 
-      if (randomizeBtn) {
-        randomizeBtn.addEventListener("click", () => {
-          const rows = Array.from(tbody.rows);
-          for (let i = rows.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [rows[i], rows[j]] = [rows[j], rows[i]];
-          }
-          rows.forEach((row) => tbody.appendChild(row));
-          applyFilters();
-        });
-      }
-
-      let sortDir = 1;
-      let lastCol = null;
-
-      sortButtons.forEach((btn) => {
-        const colIdx = Number(btn.dataset.col);
-        btn.addEventListener("click", () => {
-          if (lastCol === colIdx) {
-            sortDir *= -1;
-          } else {
-            sortDir = 1;
-            lastCol = colIdx;
-          }
-          const rows = Array.from(tbody.rows);
-          rows.sort((a, b) => {
-            const aCell = a.cells[colIdx];
-            const bCell = b.cells[colIdx];
-            const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
-            const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
-            return aVal.localeCompare(bVal, undefined, { numeric: true }) * sortDir;
-          });
-          rows.forEach((row) => tbody.appendChild(row));
-          applyFilters();
-        });
-      });
-    });
-  </script>
-</body>
-</html>
+      - name: Commit updated quality.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add _data/quality.json
+          git diff --staged --quiet || git commit -m "Update video resolutions in quality.json"
+          git push
