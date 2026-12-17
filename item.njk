@@ -10,116 +10,106 @@ permalink: "/{{ row.slug }}/"
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ page_title }}</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      padding: 16px;
-      background: #121212;
-      color: #ffffff;
-      max-width: 960px;
-    }
-    a {
-      color: #8ab4f8;
-    }
-    a:visited {
-      color: #c58af9;
-    }
-    .watch-bar {
-      margin-bottom: 8px;
-    }
-    .video-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      margin-bottom: 16px;
-      background: #000000;
-    }
-    .video-wrap iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    th, td {
-      padding: 6px 8px;
-      text-align: left;
-      border: 1px solid #3a3a3a;
-    }
-    th {
-      width: 180px;
-      background: #1e1e1e;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page_title }}</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 16px;
+  background: #121212;
+  color: #ffffff;
+  max-width: 960px;
+}
+a {
+  color: #8ab4f8;
+}
+a:visited {
+  color: #c58af9;
+}
+.watch-bar {
+  margin-bottom: 8px;
+}
+.video-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 16px;
+  background: #000000;
+}
+.video-wrap iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th, td {
+  padding: 6px 8px;
+  text-align: left;
+  border: 1px solid #3a3a3a;
+}
+th {
+  width: 180px;
+  background: #1e1e1e;
+}
+</style>
 </head>
 <body>
-  <h1>{{ page_title }}</h1>
-
-  {% set yt_id = "" %}
-  {% set start_sec = "" %}
-  {% if row.Video and "v=" in row.Video %}
-    {% set after_v = row.Video.split("v=")[1] %}
-    {% set yt_id = after_v.split("&")[0].split("?")[0] %}
-  {% elseif row.Video and "youtu.be/" in row.Video %}
-    {% set after_be = row.Video.split("youtu.be/")[1] %}
-    {% set yt_id = after_be.split("?")[0].split("&")[0] %}
-  {% endif %}
-
-  {% if row.Video and "t=" in row.Video %}
-    {% set after_t = row.Video.split("t=")[1] %}
-    {% set raw_t = after_t.split("&")[0] %}
-    {% set start_sec = raw_t | replace("s", "") %}
-  {% endif %}
-
-  {% if row.Video %}
-    <div class="watch-bar">
-      <a href="{{ row.Video }}" target="_blank" rel="noopener">Watch on YouTube</a>
-    </div>
-  {% endif %}
-
-  {% if yt_id %}
-    <div class="video-wrap">
-      <iframe
-        src="https://www.youtube.com/embed/{{ yt_id }}?controls=1&rel=0{% if start_sec %}&start={{ start_sec }}{% endif %}"
-        title="{{ page_title }}"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        allowfullscreen
-      ></iframe>
-    </div>
-  {% endif %}
-
-  <table>
-    <tbody>
-      {% for key, value in row %}
-        {% if key != "slug" %}
-          {% set display_key = "Last Period" if key == "Last Round" else key %}
-          <tr>
-            <th>{{ display_key }}</th>
-            <td>
-              {% if key == "Video" and value %}
-                <a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>
-              {% else %}
-                {{ value }}
-              {% endif %}
-            </td>
-          </tr>
-        {% endif %}
-      {% endfor %}
-      {% if quality and yt_id and quality[yt_id] %}
+<h1>{{ page_title }}</h1>
+{% set yt_id = "" %}
+{% set start_sec = "" %}
+{% if row.Video and "v=" in row.Video %}
+  {% set after_v = row.Video.split("v=")[1] %}
+  {% set yt_id = after_v.split("&")[0].split("?")[0] %}
+{% elseif row.Video and "youtu.be/" in row.Video %}
+  {% set after_be = row.Video.split("youtu.be/")[1] %}
+  {% set yt_id = after_be.split("?")[0].split("&")[0] %}
+{% endif %}
+{% if row.Video and "t=" in row.Video %}
+  {% set after_t = row.Video.split("t=")[1] %}
+  {% set raw_t = after_t.split("&")[0] %}
+  {% set start_sec = raw_t | replace("s", "") %}
+{% endif %}
+{% set video_label = titles[yt_id] if titles and yt_id and titles[yt_id] else row.Video %}
+{% if row.Video %}
+  <div class="watch-bar">
+    <a href="{{ row.Video }}" target="_blank" rel="noopener">Watch on YouTube: {{ video_label }}</a>
+  </div>
+{% endif %}
+{% if yt_id %}
+  <div class="video-wrap">
+    <iframe
+      src="https://www.youtube.com/embed/{{ yt_id }}?controls=1&rel=0{% if start_sec %}&start={{ start_sec }}{% endif %}"
+      title="{{ page_title }}"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      allowfullscreen
+    ></iframe>
+  </div>
+{% endif %}
+<table>
+  <tbody>
+    {% for key, value in row %}
+      {% if key != "slug" %}
+        {% set display_key = "Last Period" if key == "Last Round" else key %}
         <tr>
-          <th>Quality</th>
-          <td>{{ quality[yt_id] }}</td>
+          <th>{{ display_key }}</th>
+          <td>
+            {% if key == "Video" and value %}
+              <a href="{{ value }}" target="_blank" rel="noopener">{{ video_label }}</a>
+            {% else %}
+              {{ value }}
+            {% endif %}
+          </td>
         </tr>
       {% endif %}
-    </tbody>
-  </table>
+    {% endfor %}
+  </tbody>
+</table>
 </body>
 </html>
