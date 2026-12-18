@@ -1,3 +1,4 @@
+import argparse
 import csv
 import html
 import json
@@ -262,7 +263,61 @@ def load_cache_rows(path: str) -> list[dict[str, str]]:
         return [dict(r) for r in csv.DictReader(f)]
 
 
+def run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args],
+        capture_output=True,
+        text=True,
+    )
+
+
+def push_outputs_to_github(paths: list[str], commit_message: str) -> None:
+    inside = run_git(["rev-parse", "--is-inside-work-tree"])
+    if inside.returncode != 0 or inside.stdout.strip() != "true":
+        print("Skipping git push: current directory is not a Git repository.")
+        return
+
+    existing_paths = [p for p in paths if os.path.exists(p)]
+    if not existing_paths:
+        print("Skipping git push: no output CSV files found.")
+        return
+
+    add_proc = run_git(["add", *existing_paths])
+    if add_proc.returncode != 0:
+        raise RuntimeError(f"git add failed: {add_proc.stderr.strip()}")
+
+    diff_proc = run_git(["diff", "--cached", "--quiet"])
+    if diff_proc.returncode == 0:
+        print("No CSV changes to commit; skipping git push.")
+        return
+
+    commit_proc = run_git(["commit", "-m", commit_message])
+    if commit_proc.returncode != 0:
+        raise RuntimeError(f"git commit failed: {commit_proc.stderr.strip()}")
+
+    push_proc = run_git(["push"])
+    if push_proc.returncode != 0:
+        raise RuntimeError(
+            "git push failed. Check that your local clone uses SSH keys or a "
+            f"configured credential helper.\n{push_proc.stderr.strip()}"
+        )
+
+    print(f"Pushed {', '.join(existing_paths)} to GitHub.")
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Enrich wrestling CSV data.")
+    parser.add_argument(
+        "--push",
+        action="store_true",
+        help="Commit and push updated CSV files to GitHub after writing.",
+    )
+    return parser.parse_args()
+
+
 def main():
+    args = parse_args()
+
     if not os.path.exists(RAW_CSV_PATH):
         raise FileNotFoundError(
             f"Missing {RAW_CSV_PATH}. Export your CryptPad CSV to {RAW_CSV_PATH} first."
@@ -413,6 +468,12 @@ def main():
         f"Wrote {len(cache_records)} cached entries to {CACHE_CSV_PATH} "
         f"and {len(enriched_rows)} rows to {OUT_CSV_PATH}."
     )
+
+    if args.push or os.environ.get("PUSH_WR_CSV") == "1":
+        push_outputs_to_github(
+            [OUT_CSV_PATH, CACHE_CSV_PATH],
+            "Update enriched wr.csv",
+        )
 
 
 if __name__ == "__main__":
