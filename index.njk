@@ -70,20 +70,6 @@ button:hover {
   white-space: nowrap;
   border: 1px solid #3a3a3a;
 }
-#data-table th.count-cell {
-  vertical-align: bottom;
-  padding: 0;
-}
-.count-cell-inner {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: 58px;
-  height: 100%;
-  padding: 6px;
-  font-size: 0.85rem;
-  color: #cccccc;
-}
 #data-table th.col-label {
   padding: 5px 6px;
   background: #181818;
@@ -228,18 +214,14 @@ button:hover {
     <button type="button" id="reset-filters">Reset Filters</button>
     <button type="button" id="randomize-rows">Randomize</button>
   </div>
-  <span class="last-update">Updated: {{ wrMeta.lastUpdated if wrMeta and wrMeta.lastUpdated else "12/17/26" }}</span>
+  <span class="last-update">Updated: {{ wrMeta.lastUpdated if wrMeta and wrMeta.lastUpdated else "12/17/26" }} | <span id="visible-count">Count: {{ wr | length if wr else 0 }}</span></span>
 </div>
 {% if wr and (wr | length) > 0 %}
 <div class="table-wrap">
   <table id="data-table">
     <thead>
       <tr id="header-label-row">
-        <th rowspan="2" class="count-cell">
-          <div class="count-cell-inner">
-            <span id="visible-count">Count: {{ wr | length }}</span>
-          </div>
-        </th>
+        <th rowspan="2"></th>
         {% for key, value in wr[0] %}
           {% if key != "slug" and key != "Video Title" and key != "Count" %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
@@ -295,7 +277,6 @@ button:hover {
                     type="search"
                     class="col-filter"
                     data-col="{{ col_idx }}"
-                    placeholder="{{ display_key }}..."
                     aria-label="{{ display_key }}"
                   >
                 {% endif %}
