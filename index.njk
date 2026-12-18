@@ -93,25 +93,42 @@ button:hover {
   align-items: center;
   gap: 4px;
 }
-.range-filter {
+.range-slider-wrap {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 3px;
-  width: 100%;
-  min-width: 82px;
+  height: 24px;
+  min-width: 96px;
+  padding: 0 2px;
+  background: #1e1e1e;
+  border: 1px solid #555555;
 }
-.range-input {
+.range-slider {
   width: 100%;
-  padding: 2px 4px;
-  font-size: 0.8rem;
+  min-width: 34px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: #8ab4f8;
+  cursor: pointer;
+}
+.range-readout {
+  font-size: 0.72rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: #cccccc;
 }
 .col-filter {
   width: 100%;
   min-width: 75px;
+  height: 24px;
   padding: 3px 5px;
   white-space: normal;
 }
 .sort-btn {
+  height: 24px;
   padding: 2px 6px;
   cursor: pointer;
   flex: 0 0 auto;
@@ -124,19 +141,6 @@ button:hover {
 </style>
 </head>
 <body>
-{% set state_abbr_map = {
-  "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA",
-  "colorado": "CO", "connecticut": "CT", "delaware": "DE", "florida": "FL", "georgia": "GA",
-  "hawaii": "HI", "idaho": "ID", "illinois": "IL", "indiana": "IN", "iowa": "IA",
-  "kansas": "KS", "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD",
-  "massachusetts": "MA", "michigan": "MI", "minnesota": "MN", "mississippi": "MS", "missouri": "MO",
-  "montana": "MT", "nebraska": "NE", "nevada": "NV", "new hampshire": "NH", "new jersey": "NJ",
-  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", "ohio": "OH",
-  "oklahoma": "OK", "oregon": "OR", "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC",
-  "south dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT", "vermont": "VT",
-  "virginia": "VA", "washington": "WA", "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY",
-  "district of columbia": "DC"
-} %}
 <div class="toolbar">
   <div class="toolbar-left">
     <button type="button" id="reset-filters">Reset Filters</button>
@@ -160,35 +164,22 @@ button:hover {
             <th class="{% if key == 'Video' %}col-video{% endif %}{% if is_quality %} col-quality{% endif %}">
               <div class="filter-cell">
                 {% if is_year %}
-                  <div class="range-filter" data-range-type="year" data-col="{{ col_idx }}">
-                    <input type="number" class="range-input range-min" placeholder="Min Yr" aria-label="Min Year">
-                    <input type="number" class="range-input range-max" placeholder="Max Yr" aria-label="Max Year">
+                  <div class="range-slider-wrap" data-range-type="year" data-col="{{ col_idx }}">
+                    <input type="range" class="range-slider range-min" aria-label="Min Year">
+                    <input type="range" class="range-slider range-max" aria-label="Max Year">
+                    <span class="range-readout"></span>
                   </div>
                 {% elseif is_date_added %}
-                  <div class="range-filter" data-range-type="date" data-col="{{ col_idx }}">
-                    <input type="date" class="range-input range-min" title="From Date Added" aria-label="From Date Added">
-                    <input type="date" class="range-input range-max" title="To Date Added" aria-label="To Date Added">
+                  <div class="range-slider-wrap" data-range-type="date" data-col="{{ col_idx }}">
+                    <input type="range" class="range-slider range-min" aria-label="From Date Added">
+                    <input type="range" class="range-slider range-max" aria-label="To Date Added">
+                    <span class="range-readout"></span>
                   </div>
                 {% elseif is_quality %}
-                  <div class="range-filter" data-range-type="quality" data-col="{{ col_idx }}">
-                    <select class="range-input range-min" aria-label="Min Quality">
-                      <option value="">Min Q</option>
-                      <option value="360">360p</option>
-                      <option value="480">480p</option>
-                      <option value="720">720p</option>
-                      <option value="1080">1080p</option>
-                      <option value="1440">1440p</option>
-                      <option value="2160">4K</option>
-                    </select>
-                    <select class="range-input range-max" aria-label="Max Quality">
-                      <option value="">Max Q</option>
-                      <option value="360">360p</option>
-                      <option value="480">480p</option>
-                      <option value="720">720p</option>
-                      <option value="1080">1080p</option>
-                      <option value="1440">1440p</option>
-                      <option value="2160">4K</option>
-                    </select>
+                  <div class="range-slider-wrap" data-range-type="quality" data-col="{{ col_idx }}">
+                    <input type="range" class="range-slider range-min" min="0" max="5" step="1" value="0" aria-label="Min Quality">
+                    <input type="range" class="range-slider range-max" min="0" max="5" step="1" value="5" aria-label="Max Quality">
+                    <span class="range-readout"></span>
                   </div>
                 {% else %}
                   <input
@@ -251,10 +242,6 @@ button:hover {
                     </div>
                   {% endif %}
                 </td>
-              {% elseif key == "State" %}
-                {% set state_key = (value or "") | trim | lower %}
-                {% set state_display = state_abbr_map[state_key] if state_abbr_map[state_key] else value %}
-                <td data-sort-value="{{ state_display }}">{{ state_display }}</td>
               {% elseif key == "Quality" %}
                 <td class="col-quality" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
               {% else %}
@@ -275,8 +262,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const resetBtn = document.getElementById("reset-filters");
   const randomizeBtn = document.getElementById("randomize-rows");
   const inputs = Array.from(table.querySelectorAll(".col-filter"));
-  const rangeFilters = Array.from(table.querySelectorAll(".range-filter"));
+  const rangeWraps = Array.from(table.querySelectorAll(".range-slider-wrap"));
   const sortButtons = Array.from(table.querySelectorAll(".sort-btn"));
+
+  const QUALITY_STEPS = [
+    { label: "Any", score: 0 },
+    { label: "360p", score: 360 },
+    { label: "480p", score: 480 },
+    { label: "720p", score: 720 },
+    { label: "1080p", score: 1080 },
+    { label: "4K", score: 2160 }
+  ];
 
   const NAMED_QUALITY_FALLBACKS = {
     "8k": 4320,
@@ -326,6 +322,107 @@ document.addEventListener("DOMContentLoaded", () => {
     return Date.parse(text);
   }
 
+  function formatShortDate(ms) {
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) return "";
+    return `${d.getMonth() + 1}/${d.getDate()}/${String(d.getFullYear()).slice(-2)}`;
+  }
+
+  // Configure bounds for dynamic sliders (Year and Date Added) from table rows
+  rangeWraps.forEach((wrap) => {
+    const type = wrap.dataset.rangeType;
+    const colIdx = Number(wrap.dataset.col);
+    const minEl = wrap.querySelector(".range-min");
+    const maxEl = wrap.querySelector(".range-max");
+
+    if (type === "year") {
+      const years = Array.from(tbody.rows)
+        .map((r) => Number((r.cells[colIdx]?.textContent || "").trim()))
+        .filter((n) => Number.isInteger(n) && n > 1900 && n < 2100);
+      const minVal = years.length ? Math.min(...years) : 2000;
+      const maxVal = years.length ? Math.max(...years) : 2026;
+      minEl.min = String(minVal);
+      minEl.max = String(maxVal);
+      minEl.step = "1";
+      minEl.value = String(minVal);
+
+      maxEl.min = String(minVal);
+      maxEl.max = String(maxVal);
+      maxEl.step = "1";
+      maxEl.value = String(maxVal);
+    } else if (type === "date") {
+      const times = Array.from(tbody.rows)
+        .map((r) => parseDateAdded(r.cells[colIdx]?.textContent || ""))
+        .filter((t) => !Number.isNaN(t));
+      const minMs = times.length ? Math.min(...times) : Date.now();
+      const maxMs = times.length ? Math.max(...times) : Date.now();
+      minEl.min = String(minMs);
+      minEl.max = String(maxMs);
+      minEl.step = "86400000";
+      minEl.value = String(minMs);
+
+      maxEl.min = String(minMs);
+      maxEl.max = String(maxMs);
+      maxEl.step = "86400000";
+      maxEl.value = String(maxMs);
+    }
+  });
+
+  function syncSliderPair(wrap) {
+    const type = wrap.dataset.rangeType;
+    const minEl = wrap.querySelector(".range-min");
+    const maxEl = wrap.querySelector(".range-max");
+    const readout = wrap.querySelector(".range-readout");
+    if (!minEl || !maxEl) return;
+
+    let minVal = Number(minEl.value);
+    let maxVal = Number(maxEl.value);
+    if (minVal > maxVal) {
+      // Keep min and max sliders from crossing
+      if (document.activeElement === minEl) {
+        maxVal = minVal;
+        maxEl.value = String(maxVal);
+      } else {
+        minVal = maxVal;
+        minEl.value = String(minVal);
+      }
+    }
+
+    const atFullBounds =
+      Number(minEl.value) <= Number(minEl.min) &&
+      Number(maxEl.value) >= Number(maxEl.max);
+
+    if (readout) {
+      if (atFullBounds) {
+        readout.textContent = "";
+        wrap.title = "Filter range";
+      } else if (type === "year") {
+        readout.textContent = minVal === maxVal ? `${minVal}` : `${minVal}-${maxVal}`;
+        wrap.title = `Year: ${minVal} to ${maxVal}`;
+      } else if (type === "date") {
+        const a = formatShortDate(minVal);
+        const b = formatShortDate(maxVal);
+        readout.textContent = a === b ? a : `${a}-${b}`;
+        wrap.title = `Date Added: ${a} to ${b}`;
+      } else if (type === "quality") {
+        const a = QUALITY_STEPS[minVal]?.label || "Any";
+        const b = QUALITY_STEPS[maxVal]?.label || "4K";
+        readout.textContent = minVal === maxVal ? a : `${a}-${b}`;
+        wrap.title = `Quality: ${a} to ${b}`;
+      }
+    }
+  }
+
+  function isRangeFilterActive(wrap) {
+    const minEl = wrap.querySelector(".range-min");
+    const maxEl = wrap.querySelector(".range-max");
+    if (!minEl || !maxEl) return false;
+    return (
+      Number(minEl.value) > Number(minEl.min) ||
+      Number(maxEl.value) < Number(maxEl.max)
+    );
+  }
+
   function applyFilters() {
     const activeText = inputs
       .map((input) => ({
@@ -334,14 +431,14 @@ document.addEventListener("DOMContentLoaded", () => {
       }))
       .filter((f) => f.query.length > 0);
 
-    const activeRanges = rangeFilters
+    const activeRanges = rangeWraps
+      .filter((wrap) => isRangeFilterActive(wrap))
       .map((wrap) => ({
         colIdx: Number(wrap.dataset.col),
         type: wrap.dataset.rangeType,
-        min: wrap.querySelector(".range-min")?.value.trim() || "",
-        max: wrap.querySelector(".range-max")?.value.trim() || ""
-      }))
-      .filter((r) => r.min !== "" || r.max !== "");
+        minEl: wrap.querySelector(".range-min"),
+        maxEl: wrap.querySelector(".range-max")
+      }));
 
     Array.from(tbody.rows).forEach((row) => {
       const matchesText = activeText.every((f) => {
@@ -351,26 +448,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const matchesRanges = activeRanges.every((r) => {
         const cellText = (row.cells[r.colIdx]?.textContent || "").trim();
+        const minVal = Number(r.minEl.value);
+        const maxVal = Number(r.maxEl.value);
+
         if (r.type === "year") {
           const val = Number(cellText);
           if (!cellText || Number.isNaN(val)) return false;
-          if (r.min !== "" && val < Number(r.min)) return false;
-          if (r.max !== "" && val > Number(r.max)) return false;
-          return true;
+          return val >= minVal && val <= maxVal;
         }
         if (r.type === "date") {
           const val = parseDateAdded(cellText);
           if (Number.isNaN(val)) return false;
-          if (r.min !== "" && val < parseDateAdded(r.min)) return false;
-          if (r.max !== "" && val > parseDateAdded(r.max)) return false;
-          return true;
+          return val >= minVal && val <= maxVal;
         }
         if (r.type === "quality") {
-          const val = getQualityScore(cellText);
-          if (val <= 0) return false;
-          if (r.min !== "" && val < Number(r.min)) return false;
-          if (r.max !== "" && val > Number(r.max)) return false;
-          return true;
+          const score = getQualityScore(cellText);
+          const minScore = QUALITY_STEPS[minVal]?.score ?? 0;
+          const maxScore = QUALITY_STEPS[maxVal]?.score ?? 2160;
+          if (score < 0) return false;
+          return score >= minScore && score <= maxScore;
         }
         return true;
       });
@@ -393,10 +489,13 @@ document.addEventListener("DOMContentLoaded", () => {
     input.addEventListener("input", applyFilters);
   });
 
-  rangeFilters.forEach((wrap) => {
-    wrap.querySelectorAll(".range-input").forEach((el) => {
-      el.addEventListener("input", applyFilters);
-      el.addEventListener("change", applyFilters);
+  rangeWraps.forEach((wrap) => {
+    syncSliderPair(wrap);
+    wrap.querySelectorAll(".range-slider").forEach((slider) => {
+      slider.addEventListener("input", () => {
+        syncSliderPair(wrap);
+        applyFilters();
+      });
     });
   });
 
@@ -405,10 +504,12 @@ document.addEventListener("DOMContentLoaded", () => {
       inputs.forEach((input) => {
         input.value = "";
       });
-      rangeFilters.forEach((wrap) => {
-        wrap.querySelectorAll(".range-input").forEach((el) => {
-          el.value = "";
-        });
+      rangeWraps.forEach((wrap) => {
+        const minEl = wrap.querySelector(".range-min");
+        const maxEl = wrap.querySelector(".range-max");
+        if (minEl) minEl.value = minEl.min;
+        if (maxEl) maxEl.value = maxEl.max;
+        syncSliderPair(wrap);
       });
       applyFilters();
     });
@@ -456,11 +557,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
     const rangeValues = {};
-    rangeFilters.forEach((wrap) => {
-      const min = wrap.querySelector(".range-min")?.value || "";
-      const max = wrap.querySelector(".range-max")?.value || "";
-      if (min || max) {
-        rangeValues[wrap.dataset.col] = { min, max };
+    rangeWraps.forEach((wrap) => {
+      if (isRangeFilterActive(wrap)) {
+        rangeValues[wrap.dataset.col] = {
+          min: wrap.querySelector(".range-min")?.value,
+          max: wrap.querySelector(".range-max")?.value
+        };
       }
     });
     const rowOrder = Array.from(tbody.rows).map((row) => row.dataset.slug || "");
@@ -505,12 +607,18 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
       if (rangeValues && typeof rangeValues === "object") {
-        rangeFilters.forEach((wrap) => {
+        rangeWraps.forEach((wrap) => {
           const saved = rangeValues[wrap.dataset.col];
           const minEl = wrap.querySelector(".range-min");
           const maxEl = wrap.querySelector(".range-max");
-          if (minEl) minEl.value = saved?.min || "";
-          if (maxEl) maxEl.value = saved?.max || "";
+          if (saved) {
+            if (minEl && saved.min !== undefined) minEl.value = saved.min;
+            if (maxEl && saved.max !== undefined) maxEl.value = saved.max;
+          } else {
+            if (minEl) minEl.value = minEl.min;
+            if (maxEl) maxEl.value = maxEl.max;
+          }
+          syncSliderPair(wrap);
         });
       }
       applyFilters();
