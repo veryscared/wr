@@ -296,9 +296,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  const API_BASE = "https://veryscared1.workers.dev";
+  const API_BASE = "https://wr-ratings.veryscared1.workers.dev";
   const widget = document.getElementById("rating-widget");
-  if (widget && !API_BASE.includes("REPLACE_WITH_YOUR_WORKER_URL")) {
+  if (widget && !API_BASE.includes("https://wr-ratings.veryscared1.workers.dev")) {
     const slug = widget.dataset.slug;
     const summaryEl = document.getElementById("rating-summary");
     const statusEl = document.getElementById("rating-status");
