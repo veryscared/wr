@@ -2,8 +2,10 @@ function corsHeaders(origin, allowedOrigin) {
   const allow = origin === allowedOrigin ? origin : allowedOrigin;
   return {
     "Access-Control-Allow-Origin": allow,
+    "Access-Control-Allow-Credentials": "true",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   };
 }
@@ -119,7 +121,7 @@ export default {
       let setCookie = null;
       if (!voterToken) {
         voterToken = crypto.randomUUID();
-        setCookie = `wr_vid=${voterToken}; Path=/; Max-Age=31536000; SameSite=None; Secure`;
+        setCookie = `wr_vid=${voterToken}; Path=/; Max-Age=31536000; SameSite=None; Secure; HttpOnly`;
       }
 
       const ip = request.headers.get("CF-Connecting-IP") || "";
