@@ -214,7 +214,7 @@ button:hover {
     <button type="button" id="reset-filters">Reset Filters</button>
     <button type="button" id="randomize-rows">Randomize</button>
   </div>
-  <span class="last-update">Updated: {{ wrMeta.lastUpdated if wrMeta and wrMeta.lastUpdated else "12/17/26" }} | <span id="visible-count">Count: {{ wr | length if wr else 0 }}</span></span>
+  <span class="last-update">Updated: {{ wrMeta.lastUpdated if wrMeta and wrMeta.lastUpdated else "12/17/26" }}</span>
 </div>
 {% if wr and (wr | length) > 0 %}
 <div class="table-wrap">
@@ -349,7 +349,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const table = document.getElementById("data-table");
   if (!table) return;
   const tbody = table.querySelector("tbody");
-  const countEl = document.getElementById("visible-count");
   const resetBtn = document.getElementById("reset-filters");
   const randomizeBtn = document.getElementById("randomize-rows");
   const inputs = Array.from(table.querySelectorAll(".col-filter"));
@@ -546,12 +545,6 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
-  function updateVisibleCount() {
-    if (!countEl) return;
-    const visible = Array.from(tbody.rows).filter((row) => row.style.display !== "none").length;
-    countEl.textContent = `Count: ${visible}`;
-  }
-
   function applyFilters() {
     const activeText = inputs
       .map((input) => ({
@@ -602,7 +595,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       row.style.display = matchesText && matchesRanges ? "" : "none";
     });
-    updateVisibleCount();
   }
 
   function shuffleRows() {
