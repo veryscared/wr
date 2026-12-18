@@ -1,4 +1,3 @@
-# Run locally
 import csv
 import html
 import json
@@ -34,6 +33,56 @@ def extract_yt_id(url: str) -> str | None:
         return None
     m = re.search(r"(?:v=|youtu\.be/|/embed/|/shorts/)([A-Za-z0-9_-]{11})", url)
     return m.group(1) if m else None
+
+
+def parse_timestamp_seconds(raw_ts: str | None) -> int | None:
+    if not raw_ts:
+        return None
+    s = raw_ts.strip().lower()
+    if not s:
+        return None
+    if s.isdigit():
+        return int(s)
+    m = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?", s)
+    if m and any(m.groups()):
+        hours = int(m.group(1) or 0)
+        minutes = int(m.group(2) or 0)
+        seconds = int(m.group(3) or 0)
+        return hours * 3600 + minutes * 60 + seconds
+    return None
+
+
+def extract_timestamp_suffix(url: str) -> str:
+    if not url:
+        return ""
+    parsed = urllib.parse.urlparse(url.strip())
+    query_params = urllib.parse.parse_qs(parsed.query)
+
+    ts_raw = None
+    for key in ("t", "start"):
+        if key in query_params and query_params[key]:
+            ts_raw = query_params[key][0]
+            break
+
+    if not ts_raw and parsed.fragment:
+        frag_params = urllib.parse.parse_qs(parsed.fragment)
+        if "t" in frag_params and frag_params["t"]:
+            ts_raw = frag_params["t"][0]
+
+    if not ts_raw:
+        m = re.search(r"[?&#](?:t|start)=([0-9hms]+)", url, re.IGNORECASE)
+        if m:
+            ts_raw = m.group(1)
+
+    secs = parse_timestamp_seconds(ts_raw)
+    return f"-{secs}" if secs is not None and secs >= 0 else ""
+
+
+def build_base_slug(url: str, fallback_index: int) -> str:
+    yt_id = extract_yt_id(url)
+    if yt_id:
+        return f"{yt_id}{extract_timestamp_suffix(url)}"
+    return f"item-{fallback_index}"
 
 
 def fetch_title_oembed(yt_id: str) -> str:
@@ -221,12 +270,11 @@ def main():
     with open(CSV_PATH, "r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = list(reader.fieldnames or [])
-        for col in ("Video Title", "Quality"):
+        for col in ("slug", "Video Title", "Quality"):
             if col not in fieldnames:
                 fieldnames.append(col)
         rows = list(reader)
 
-    # Seed maps from any values already present in wr.csv
     for row in rows:
         yt_id = extract_yt_id(row.get("Video", ""))
         if not yt_id:
@@ -259,16 +307,38 @@ def main():
         if t:
             title_map[yt_id] = t
         print(f"[Title {idx}/{len(missing_titles)}] {yt_id} -> {t or 'unavailable'}")
-        time.sleep(random.uniform(0.4, 1.0))
+        if idx < len(missing_titles):
+            time.sleep(random.uniform(0.3, 0.7))
 
     for idx, yt_id in enumerate(missing_qualities, 1):
         q = fetch_quality_ytdlp(yt_id)
         if q:
             quality_map[yt_id] = q
         print(f"[Quality {idx}/{len(missing_qualities)}] {yt_id} -> {q or 'unavailable'}")
-        time.sleep(random.uniform(0.4, 1.0))
+        if idx < len(missing_qualities):
+            time.sleep(random.uniform(0.3, 0.7))
 
+    # Preserve existing slugs; generate deterministic YouTube ID (+ timestamp) slugs for blank ones
+    used_slugs: set[str] = set()
     for row in rows:
+        existing_slug = (row.get("slug") or "").strip()
+        if existing_slug:
+            used_slugs.add(existing_slug)
+
+    for idx, row in enumerate(rows, 1):
+        existing_slug = (row.get("slug") or "").strip()
+        if existing_slug:
+            row["slug"] = existing_slug
+        else:
+            base = build_base_slug(row.get("Video", ""), idx)
+            candidate = base
+            counter = 2
+            while candidate in used_slugs:
+                candidate = f"{base}-{counter}"
+                counter += 1
+            row["slug"] = candidate
+            used_slugs.add(candidate)
+
         yt_id = extract_yt_id(row.get("Video", ""))
         current_t = clean_title(row.get("Video Title"))
         current_q = (row.get("Quality") or "").strip()
