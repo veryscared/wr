@@ -280,9 +280,32 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (event.shiftKey || !playerReady) return;
 
-      if (key === "j" || key === "l" || key === "k" || key === " " || key === "m") {
+      if (
+        key === "j" ||
+        key === "l" ||
+        key === "k" ||
+        key === " " ||
+        key === "m" ||
+        key === "arrowleft" ||
+        key === "arrowright" ||
+        key === "arrowup" ||
+        key === "arrowdown"
+      ) {
         event.preventDefault();
-        if (key === "j" || key === "l") {
+        if (key === "arrowleft" || key === "arrowright") {
+          const currentTime = player.getCurrentTime();
+          const duration = player.getDuration();
+          const offset = key === "arrowleft" ? -5 : 5;
+          const targetTime = Math.max(0, currentTime + offset);
+          player.seekTo(duration > 0 ? Math.min(duration, targetTime) : targetTime, true);
+        } else if (key === "arrowup" || key === "arrowdown") {
+          const currentVolume = player.getVolume();
+          const volumeChange = key === "arrowup" ? 10 : -10;
+          player.setVolume(Math.max(0, Math.min(100, currentVolume + volumeChange)));
+          if (key === "arrowup" && player.isMuted()) {
+            player.unMute();
+          }
+        } else if (key === "j" || key === "l") {
           const currentTime = player.getCurrentTime();
           const duration = player.getDuration();
           const offset = key === "j" ? -10 : 10;
