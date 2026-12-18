@@ -21,6 +21,12 @@ a {
 a:visited {
   color: #c58af9;
 }
+.col-rating a {
+  text-decoration: none;
+}
+.col-rating a:hover {
+  text-decoration: underline;
+}
 button,
 input,
 select {
@@ -74,18 +80,45 @@ button:hover {
   padding: 5px 6px;
   background: #181818;
   font-size: 0.88rem;
+  cursor: pointer;
+  user-select: none;
+}
+#data-table th.col-label:hover,
+#data-table th.corner-header:hover {
+  background: #242424;
 }
 #data-table th.corner-header {
   background: #181818;
+  cursor: pointer;
+  user-select: none;
+}
+#data-table th.col-school,
+#data-table td.col-school {
+  white-space: normal;
+  max-width: 165px;
+  width: 165px;
+}
+.school-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-height: 1.25;
+  max-height: 80px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#data-table th.col-school .col-filter {
+  min-width: 0;
+  width: 100%;
 }
 #data-table th.col-video,
 #data-table td.col-video {
   white-space: normal;
   overflow-wrap: anywhere;
-  max-width: 320px;
+  max-width: 480px;
 }
 #data-table th.col-video .col-filter {
-  min-width: 120px;
+  min-width: 160px;
 }
 .video-clamp {
   display: -webkit-box;
@@ -231,17 +264,24 @@ button:hover {
   <table id="data-table">
     <thead>
       <tr id="header-label-row">
-        <th rowspan="2" class="corner-header"></th>
+        <th rowspan="2" class="corner-header" data-col="0" data-sort-type="slug" title="Sort by slug" aria-label="Sort by slug"></th>
+        {% set label_col_idx = 1 %}
         {% for key, value in wr[0] %}
           {% if key != "slug" and key != "Video Title" and key != "Count" %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
-            <th class="col-label{% if key == 'Video' %} col-video{% endif %}{% if is_quality %} col-quality{% endif %}">
+            {% set is_school = key == "School/Team" %}
+            <th
+              class="col-label{% if key == 'Video' %} col-video{% endif %}{% if is_quality %} col-quality{% endif %}{% if is_school %} col-school{% endif %}"
+              data-col="{{ label_col_idx }}"
+              {% if is_quality %}data-sort-type="quality"{% endif %}
+            >
               {{ display_key }}
             </th>
+            {% set label_col_idx = label_col_idx + 1 %}
           {% endif %}
         {% endfor %}
-        <th class="col-label col-rating">Rating</th>
+        <th class="col-label col-rating" data-col="{{ rating_col_idx }}" data-sort-type="number">Rating</th>
       </tr>
       {% set col_idx = 1 %}
       <tr id="header-filter-row">
@@ -249,9 +289,10 @@ button:hover {
           {% if key != "slug" and key != "Video Title" and key != "Count" %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
+            {% set is_school = key == "School/Team" %}
             {% set is_year = key == "Year" %}
             {% set is_date_added = key == "Date Added" %}
-            <th class="{% if key == 'Video' %}col-video{% endif %}{% if is_quality %} col-quality{% endif %}">
+            <th class="{% if key == 'Video' %}col-video{% endif %}{% if is_quality %} col-quality{% endif %}{% if is_school %} col-school{% endif %}">
               <div class="filter-cell">
                 {% if is_year %}
                   <div class="dual-slider-col" data-range-type="year" data-col="{{ col_idx }}">
@@ -306,12 +347,15 @@ button:hover {
         {% endfor %}
         <th class="col-rating">
           <div class="filter-cell">
-            <input
-              type="search"
-              class="col-filter"
-              data-col="{{ rating_col_idx }}"
-              aria-label="Rating"
-            >
+            <div class="dual-slider-col" data-range-type="rating" data-col="{{ rating_col_idx }}">
+              <div class="dual-slider-track-wrap">
+                <div class="dual-slider-rail"></div>
+                <div class="dual-slider-fill"></div>
+                <input type="range" class="dual-knob range-min" min="0" max="5" step="0.1" value="0" aria-label="Min Rating">
+                <input type="range" class="dual-knob range-max" min="0" max="5" step="0.1" value="5" aria-label="Max Rating">
+              </div>
+              <div class="dual-slider-readout" aria-live="polite"></div>
+            </div>
             <button
               type="button"
               class="sort-btn"
@@ -361,6 +405,10 @@ button:hover {
                     </div>
                   {% endif %}
                 </td>
+              {% elseif key == "School/Team" %}
+                <td class="col-school" data-sort-value="{{ value }}">
+                  <div class="school-clamp" title="{{ value }}">{{ value }}</div>
+                </td>
               {% elseif key == "Quality" %}
                 <td class="col-quality" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
               {% else %}
@@ -368,7 +416,7 @@ button:hover {
               {% endif %}
             {% endif %}
           {% endfor %}
-          <td class="col-rating" data-sort-value="-1">—</td>
+          <td class="col-rating" data-sort-value="-1"><a href="./{{ row.slug }}/">—</a></td>
         </tr>
       {% endfor %}
     </tbody>
@@ -385,6 +433,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const inputs = Array.from(table.querySelectorAll(".col-filter"));
   const rangeWraps = Array.from(table.querySelectorAll(".dual-slider-col"));
   const sortButtons = Array.from(table.querySelectorAll(".sort-btn"));
+  const headerLabels = Array.from(table.querySelectorAll("thead th.col-label, thead th.corner-header"));
 
   const QUALITY_STEPS = [
     { label: "Any", score: 0 },
@@ -503,6 +552,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const b = QUALITY_STEPS[maxVal]?.label || "4K";
       return minVal === maxVal ? a : `${a}–${b}`;
     }
+    if (type === "rating") {
+      const a = Number(minVal).toFixed(1);
+      const b = Number(maxVal).toFixed(1);
+      return a === b ? a : `${a}–${b}`;
+    }
     return "";
   }
 
@@ -600,7 +654,8 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       const matchesRanges = activeRanges.every((r) => {
-        const cellText = (row.cells[r.colIdx]?.textContent || "").trim();
+        const cell = row.cells[r.colIdx];
+        const cellText = (cell?.textContent || "").trim();
         const minVal = Number(r.minEl.value);
         const maxVal = Number(r.maxEl.value);
 
@@ -620,6 +675,11 @@ document.addEventListener("DOMContentLoaded", () => {
           const maxScore = QUALITY_STEPS[maxVal]?.score ?? 2160;
           if (score < 0) return false;
           return score >= minScore && score <= maxScore;
+        }
+        if (r.type === "rating") {
+          const score = Number(cell?.dataset.sortValue ?? -1);
+          if (score < 0) return false;
+          return score >= minVal && score <= maxVal;
         }
         return true;
       });
@@ -721,35 +781,54 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let sortDir = 1;
   let lastCol = null;
+
+  function sortByColumn(colIdx, sortType, explicitDir = null) {
+    if (explicitDir !== null) {
+      sortDir = explicitDir;
+      lastCol = colIdx;
+    } else if (lastCol === colIdx) {
+      sortDir *= -1;
+    } else {
+      sortDir = 1;
+      lastCol = colIdx;
+    }
+
+    const rows = Array.from(tbody.rows);
+    rows.sort((a, b) => {
+      if (sortType === "slug") {
+        const aSlug = (a.dataset.slug || "").trim();
+        const bSlug = (b.dataset.slug || "").trim();
+        return aSlug.localeCompare(bSlug, undefined, { numeric: true }) * sortDir;
+      }
+
+      const aCell = a.cells[colIdx];
+      const bCell = b.cells[colIdx];
+      const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
+      const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
+
+      if (sortType === "quality") {
+        return (getQualityScore(aVal) - getQualityScore(bVal)) * sortDir;
+      }
+      if (sortType === "number") {
+        return (Number(aVal) - Number(bVal)) * sortDir;
+      }
+
+      return aVal.localeCompare(bVal, undefined, { numeric: true }) * sortDir;
+    });
+    rows.forEach((row) => tbody.appendChild(row));
+    applyFilters();
+  }
+
   sortButtons.forEach((btn) => {
     const colIdx = Number(btn.dataset.col);
     const sortType = btn.dataset.sortType;
-    btn.addEventListener("click", () => {
-      if (lastCol === colIdx) {
-        sortDir *= -1;
-      } else {
-        sortDir = 1;
-        lastCol = colIdx;
-      }
-      const rows = Array.from(tbody.rows);
-      rows.sort((a, b) => {
-        const aCell = a.cells[colIdx];
-        const bCell = b.cells[colIdx];
-        const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
-        const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
+    btn.addEventListener("click", () => sortByColumn(colIdx, sortType));
+  });
 
-        if (sortType === "quality") {
-          return (getQualityScore(aVal) - getQualityScore(bVal)) * sortDir;
-        }
-        if (sortType === "number") {
-          return (Number(aVal) - Number(bVal)) * sortDir;
-        }
-
-        return aVal.localeCompare(bVal, undefined, { numeric: true }) * sortDir;
-      });
-      rows.forEach((row) => tbody.appendChild(row));
-      applyFilters();
-    });
+  headerLabels.forEach((th) => {
+    const colIdx = Number(th.dataset.col);
+    const sortType = th.dataset.sortType;
+    th.addEventListener("click", () => sortByColumn(colIdx, sortType));
   });
 
   function saveListState() {
@@ -844,13 +923,20 @@ document.addEventListener("DOMContentLoaded", () => {
         const slug = row.dataset.slug;
         const cell = row.querySelector(".col-rating");
         if (!slug || !cell) return;
+        let link = cell.querySelector("a");
+        if (!link) {
+          link = document.createElement("a");
+          link.href = `./${slug}/`;
+          cell.textContent = "";
+          cell.appendChild(link);
+        }
         const entry = ratings[slug];
         if (entry && entry.count > 0) {
           const avgNum = Number(entry.avg);
-          cell.textContent = `${avgNum.toFixed(1)} (${entry.count})`;
+          link.textContent = `${avgNum.toFixed(1)} (${entry.count})`;
           cell.dataset.sortValue = String(avgNum);
         } else {
-          cell.textContent = "—";
+          link.textContent = "—";
           cell.dataset.sortValue = "-1";
         }
       });
@@ -859,7 +945,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   if (!restoreListState()) {
-    shuffleRows();
+    sortByColumn(0, "slug", 1);
   }
 
   loadRatings();
