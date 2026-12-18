@@ -77,7 +77,7 @@ permalink: "/{{ item.slug }}/"
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
-<div class="toolbar">
+<div class="toolbar item-toolbar">
   <a id="back-to-list" href="../">← Back to list</a>
   <a id="next-video" href="#">Next video →</a>
 </div>
@@ -85,17 +85,20 @@ permalink: "/{{ item.slug }}/"
 
 {% if yt_id %}
   {% set embed_src = "https://www.youtube.com/embed/" + yt_id %}
+  {% set embed_src = embed_src + "?enablejsapi=1" %}
   {% if start_sec and (start_sec | int) > 0 %}
-    {% set embed_src = embed_src + "?start=" + (start_sec | int) %}
+    {% set embed_src = embed_src + "&start=" + (start_sec | int) %}
   {% endif %}
   <div class="player-wrap">
     <iframe
+      id="youtube-player"
       src="{{ embed_src }}"
       title="{{ page_title }}"
       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
       allowfullscreen
     ></iframe>
   </div>
+  <p class="player-shortcuts">Keyboard: J/L seek 10 seconds · K or Space play/pause · M mute · Shift+, / Shift+. speed · Shift+N next video</p>
 {% endif %}
 
 <div class="rating-box" id="rating-widget" data-slug="{{ item.slug }}">
@@ -196,6 +199,93 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (backLink) {
     backLink.addEventListener("click", () => {
       sessionStorage.setItem("wrRestoreList", "1");
+    });
+  }
+
+  const iframe = document.getElementById("youtube-player");
+  if (iframe) {
+    let player;
+    let playerReady = false;
+    const playerUrl = new URL(iframe.src);
+    playerUrl.searchParams.set("origin", window.location.origin);
+    iframe.src = playerUrl.toString();
+
+    window.onYouTubeIframeAPIReady = () => {
+      player = new YT.Player(iframe, {
+        events: {
+          onReady: () => {
+            playerReady = true;
+          }
+        }
+      });
+    };
+
+    const apiScript = document.createElement("script");
+    apiScript.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(apiScript);
+
+    document.addEventListener("keydown", (event) => {
+      const target = event.target;
+      if (
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        target instanceof Element &&
+          target.closest("input, textarea, select, button, a, [contenteditable='true']")
+      ) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      const speedDirection = event.shiftKey
+        ? key === ">" || event.code === "Period"
+          ? 1
+          : key === "<" || event.code === "Comma"
+            ? -1
+            : 0
+        : 0;
+      if (speedDirection !== 0) {
+        if (!playerReady) return;
+        event.preventDefault();
+        const rates = player.getAvailablePlaybackRates();
+        const currentRate = player.getPlaybackRate();
+        const nextRate = speedDirection > 0
+          ? rates.find((rate) => rate > currentRate)
+          : rates.slice().reverse().find((rate) => rate < currentRate);
+        if (nextRate !== undefined) {
+          player.setPlaybackRate(nextRate);
+        }
+        return;
+      }
+      if (event.shiftKey && key === "n") {
+        if (nextLink && nextLink.href && nextLink.getAttribute("href") !== "#") {
+          event.preventDefault();
+          nextLink.click();
+        }
+        return;
+      }
+      if (event.shiftKey || !playerReady) return;
+
+      if (key === "j" || key === "l" || key === "k" || key === " " || key === "m") {
+        event.preventDefault();
+        if (key === "j" || key === "l") {
+          const currentTime = player.getCurrentTime();
+          const duration = player.getDuration();
+          const offset = key === "j" ? -10 : 10;
+          const targetTime = Math.max(0, currentTime + offset);
+          player.seekTo(duration > 0 ? Math.min(duration, targetTime) : targetTime, true);
+        } else if (key === "k" || key === " ") {
+          if (player.getPlayerState() === YT.PlayerState.PLAYING) {
+            player.pauseVideo();
+          } else {
+            player.playVideo();
+          }
+        } else if (player.isMuted()) {
+          player.unMute();
+        } else {
+          player.mute();
+        }
+      }
     });
   }
 
