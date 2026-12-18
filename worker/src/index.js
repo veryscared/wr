@@ -1,0 +1,182 @@
+function corsHeaders(origin, allowedOrigin) {
+  const allow = origin === allowedOrigin ? origin : allowedOrigin;
+  return {
+    "Access-Control-Allow-Origin": allow,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Vary": "Origin"
+  };
+}
+
+function jsonResponse(data, status, origin, allowedOrigin) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      ...corsHeaders(origin, allowedOrigin)
+    }
+  });
+}
+
+async function sha256Hex(input) {
+  const buf = new TextEncoder().encode(input);
+  const hash = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function parseCookies(cookieHeader) {
+  const out = {};
+  if (!cookieHeader) return out;
+  cookieHeader.split(";").forEach((part) => {
+    const idx = part.indexOf("=");
+    if (idx === -1) return;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    out[k] = decodeURIComponent(v);
+  });
+  return out;
+}
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin") || "";
+    const allowedOrigin = env.ALLOWED_ORIGIN || "https://veryscared.github.io";
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders(origin, allowedOrigin)
+      });
+    }
+
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+
+    // GET /ratings -> { ratings: { [slug]: { avg, count } } }
+    if (request.method === "GET" && path === "/ratings") {
+      const { results } = await env.DB.prepare(
+        `SELECT slug, ROUND(AVG(rating), 1) AS avg, COUNT(*) AS count
+         FROM votes
+         GROUP BY slug`
+      ).all();
+
+      const ratings = {};
+      for (const row of results || []) {
+        ratings[row.slug] = {
+          avg: Number(row.avg),
+          count: Number(row.count)
+        };
+      }
+      return jsonResponse({ ratings }, 200, origin, allowedOrigin);
+    }
+
+    // GET /ratings/:slug
+    if (request.method === "GET" && path.startsWith("/ratings/")) {
+      const slug = decodeURIComponent(path.slice("/ratings/".length));
+      const row = await env.DB.prepare(
+        `SELECT ROUND(AVG(rating), 1) AS avg, COUNT(*) AS count
+         FROM votes
+         WHERE slug = ?`
+      )
+        .bind(slug)
+        .first();
+
+      return jsonResponse(
+        {
+          slug,
+          avg: row && row.count ? Number(row.avg) : null,
+          count: row ? Number(row.count) : 0
+        },
+        200,
+        origin,
+        allowedOrigin
+      );
+    }
+
+    // POST /vote -> { slug, rating }
+    if (request.method === "POST" && path === "/vote") {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse({ error: "Invalid JSON" }, 400, origin, allowedOrigin);
+      }
+
+      const slug = String(body?.slug || "").trim();
+      const rating = Number(body?.rating);
+
+      if (!slug || slug.length > 120) {
+        return jsonResponse({ error: "Invalid slug" }, 400, origin, allowedOrigin);
+      }
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        return jsonResponse({ error: "Rating must be 1 to 5" }, 400, origin, allowedOrigin);
+      }
+
+      const cookies = parseCookies(request.headers.get("Cookie"));
+      let voterToken = cookies.wr_vid;
+      let setCookie = null;
+      if (!voterToken) {
+        voterToken = crypto.randomUUID();
+        setCookie = `wr_vid=${voterToken}; Path=/; Max-Age=31536000; SameSite=None; Secure`;
+      }
+
+      const ip = request.headers.get("CF-Connecting-IP") || "";
+      const ua = request.headers.get("User-Agent") || "";
+      const salt = env.VOTE_SALT || "wr-default-salt";
+      // Combine cookie token with a daily-rotated IP+UA bucket for light deterrence
+      const dayBucket = Math.floor(Date.now() / 86400000);
+      const voterHash = await sha256Hex(`${salt}:${voterToken}:${ip}:${ua}:${dayBucket}`);
+
+      // Basic per-voter burst guard (max 30 votes per rolling 10 min)
+      const recent = await env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM votes WHERE voter_hash = ? AND created_at > ?`
+      )
+        .bind(voterHash, Date.now() - 600_000)
+        .first();
+
+      if (recent && Number(recent.cnt) >= 30) {
+        return jsonResponse({ error: "Too many votes, slow down" }, 429, origin, allowedOrigin);
+      }
+
+      await env.DB.prepare(
+        `INSERT INTO votes (slug, rating, voter_hash, created_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(slug, voter_hash) DO UPDATE SET
+           rating = excluded.rating,
+           created_at = excluded.created_at`
+      )
+        .bind(slug, rating, voterHash, Date.now())
+        .run();
+
+      const stats = await env.DB.prepare(
+        `SELECT ROUND(AVG(rating), 1) AS avg, COUNT(*) AS count
+         FROM votes
+         WHERE slug = ?`
+      )
+        .bind(slug)
+        .first();
+
+      const headers = {
+        "Content-Type": "application/json",
+        ...corsHeaders(origin, allowedOrigin)
+      };
+      if (setCookie) {
+        headers["Set-Cookie"] = setCookie;
+      }
+
+      return new Response(
+        JSON.stringify({
+          slug,
+          rating,
+          avg: stats ? Number(stats.avg) : rating,
+          count: stats ? Number(stats.count) : 1
+        }),
+        { status: 200, headers }
+      );
+    }
+
+    return jsonResponse({ error: "Not found" }, 404, origin, allowedOrigin);
+  }
+};
