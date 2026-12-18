@@ -75,6 +75,9 @@ button:hover {
   background: #181818;
   font-size: 0.88rem;
 }
+#data-table th.corner-header {
+  background: #181818;
+}
 #data-table th.col-video,
 #data-table td.col-video {
   white-space: normal;
@@ -221,7 +224,7 @@ button:hover {
   <table id="data-table">
     <thead>
       <tr id="header-label-row">
-        <th rowspan="2"></th>
+        <th rowspan="2" class="corner-header"></th>
         {% for key, value in wr[0] %}
           {% if key != "slug" and key != "Video Title" and key != "Count" %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
