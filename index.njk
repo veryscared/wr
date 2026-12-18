@@ -70,6 +70,25 @@ button:hover {
   white-space: nowrap;
   border: 1px solid #3a3a3a;
 }
+#data-table th.count-cell {
+  vertical-align: bottom;
+  padding: 0;
+}
+.count-cell-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 58px;
+  height: 100%;
+  padding: 6px;
+  font-size: 0.85rem;
+  color: #cccccc;
+}
+#data-table th.col-label {
+  padding: 5px 6px;
+  background: #181818;
+  font-size: 0.88rem;
+}
 #data-table th.col-video,
 #data-table td.col-video {
   white-space: normal;
@@ -215,9 +234,24 @@ button:hover {
 <div class="table-wrap">
   <table id="data-table">
     <thead>
+      <tr id="header-label-row">
+        <th rowspan="2" class="count-cell">
+          <div class="count-cell-inner">
+            <span id="visible-count">Count: {{ wr | length }}</span>
+          </div>
+        </th>
+        {% for key, value in wr[0] %}
+          {% if key != "slug" and key != "Video Title" and key != "Count" %}
+            {% set display_key = "Last Period" if key == "Last Round" else key %}
+            {% set is_quality = key == "Quality" %}
+            <th class="col-label{% if key == 'Video' %} col-video{% endif %}{% if is_quality %} col-quality{% endif %}">
+              {{ display_key }}
+            </th>
+          {% endif %}
+        {% endfor %}
+      </tr>
       {% set col_idx = 1 %}
       <tr id="header-filter-row">
-        <th></th>
         {% for key, value in wr[0] %}
           {% if key != "slug" and key != "Video Title" and key != "Count" %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
@@ -334,6 +368,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const table = document.getElementById("data-table");
   if (!table) return;
   const tbody = table.querySelector("tbody");
+  const countEl = document.getElementById("visible-count");
   const resetBtn = document.getElementById("reset-filters");
   const randomizeBtn = document.getElementById("randomize-rows");
   const inputs = Array.from(table.querySelectorAll(".col-filter"));
@@ -482,7 +517,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // Bring whichever knob is closer or currently active to the front
     if (activeKnob === "min") {
       minEl.style.zIndex = "4";
       maxEl.style.zIndex = "3";
@@ -529,6 +563,12 @@ document.addEventListener("DOMContentLoaded", () => {
       Number(minEl.value) > Number(minEl.min) ||
       Number(maxEl.value) < Number(maxEl.max)
     );
+  }
+
+  function updateVisibleCount() {
+    if (!countEl) return;
+    const visible = Array.from(tbody.rows).filter((row) => row.style.display !== "none").length;
+    countEl.textContent = `Count: ${visible}`;
   }
 
   function applyFilters() {
@@ -581,6 +621,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       row.style.display = matchesText && matchesRanges ? "" : "none";
     });
+    updateVisibleCount();
   }
 
   function shuffleRows() {
