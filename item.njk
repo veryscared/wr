@@ -207,6 +207,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let playerReady = false;
     const playerUrl = new URL(iframe.src);
     playerUrl.searchParams.set("origin", window.location.origin);
+    playerUrl.searchParams.set("cc_load_policy", "0");
     iframe.src = playerUrl.toString();
 
     window.onYouTubeIframeAPIReady = () => {
@@ -214,6 +215,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         events: {
           onReady: () => {
             playerReady = true;
+            player.mute();
           }
         }
       });
