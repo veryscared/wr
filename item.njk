@@ -98,7 +98,6 @@ permalink: "/{{ item.slug }}/"
       allowfullscreen
     ></iframe>
   </div>
-  <p class="player-shortcuts">Keyboard: J/L seek 10 seconds · K or Space play/pause · M mute · Shift+, / Shift+. speed · Shift+N next video</p>
 {% endif %}
 
 <div class="rating-box" id="rating-widget" data-slug="{{ item.slug }}">
@@ -262,6 +261,16 @@ document.addEventListener("DOMContentLoaded", async () => {
           event.preventDefault();
           nextLink.click();
         }
+        return;
+      }
+      if (!event.shiftKey && key === "f") {
+        event.preventDefault();
+        const fullscreenAction = document.fullscreenElement
+          ? document.exitFullscreen()
+          : iframe.requestFullscreen();
+        fullscreenAction.catch((error) => {
+          console.error("Could not toggle video fullscreen:", error);
+        });
         return;
       }
       if (event.shiftKey || !playerReady) return;

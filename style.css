@@ -98,11 +98,6 @@ button:hover {
   height: 100%;
   border: 0;
 }
-.player-shortcuts {
-  margin: -4px 0 8px;
-  color: #cccccc;
-  font-size: 0.85rem;
-}
 .table-wrap {
   width: 100%;
   max-width: 100%;
