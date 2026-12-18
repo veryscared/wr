@@ -1,265 +1,103 @@
----
-pagination:
-  data: wr
-  size: 1
-  alias: item
-permalink: "/{{ item.slug }}/"
----
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-{% set state_abbr_map = {
-  "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA",
-  "colorado": "CO", "connecticut": "CT", "delaware": "DE", "florida": "FL", "georgia": "GA",
-  "hawaii": "HI", "idaho": "ID", "illinois": "IL", "indiana": "IN", "iowa": "IA",
-  "kansas": "KS", "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD",
-  "massachusetts": "MA", "michigan": "MI", "minnesota": "MN", "mississippi": "MS", "missouri": "MO",
-  "montana": "MT", "nebraska": "NE", "nevada": "NV", "new hampshire": "NH", "new jersey": "NJ",
-  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", "ohio": "OH",
-  "oklahoma": "OK", "oregon": "OR", "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC",
-  "south dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT", "vermont": "VT",
-  "virginia": "VA", "washington": "WA", "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY",
-  "district of columbia": "DC"
-} %}
-{% set yt_id = "" %}
-{% set start_sec = "" %}
-{% if item.Video and "v=" in item.Video %}
-  {% set after_v = item.Video.split("v=")[1] %}
-  {% set yt_id = after_v.split("&")[0] %}
-  {% if "t=" in after_v %}
-    {% set after_t = after_v.split("t=")[1] %}
-    {% set start_sec = after_t.split("&")[0] %}
-  {% endif %}
-{% elseif item.Video and "youtu.be/" in item.Video %}
-  {% set after_be = item.Video.split("youtu.be/")[1] %}
-  {% set yt_id = after_be.split("?")[0].split("&")[0] %}
-  {% if "t=" in item.Video %}
-    {% set after_t = item.Video.split("t=")[1] %}
-    {% set start_sec = after_t.split("&")[0] %}
-  {% endif %}
-{% endif %}
-{% set raw_title = (item["Video Title"] or "") | trim %}
-{% set clean_title = "" if raw_title in ["", "- YouTube"] else raw_title %}
-{% set video_link_label = clean_title if clean_title else item.Video %}
-{% set video_quality = (item.Quality or "") | trim %}
-
-{% set school = (item["School/Team"] or "") | trim %}
-{% set state_full = (item["State"] or "") | trim %}
-{% set state_lower = state_full | lower %}
-{% set state = state_abbr_map[state_lower] if state_abbr_map[state_lower] else state_full %}
-{% set result = (item["Win / Loss"] or "") | trim %}
-{% set pin_raw = (item["Pin?"] or "") | trim | lower %}
-{% set pin_text = "Pin" if pin_raw == "y" else "" %}
-{% set year = (item["Year"] or "") | trim %}
-
-{% set left_part = school %}
-{% if state %}
-  {% set left_part = (left_part + ", " + state) if left_part else state %}
-{% endif %}
-{% set right_parts = [] %}
-{% if result %}{% set right_parts = (right_parts.push(result), right_parts) %}{% endif %}
-{% if pin_text %}{% set right_parts = (right_parts.push(pin_text), right_parts) %}{% endif %}
-{% if year %}{% set right_parts = (right_parts.push("(" + year + ")"), right_parts) %}{% endif %}
-{% set right_part = right_parts | join(" ") %}
-
-{% if left_part and right_part %}
-  {% set page_title = left_part + " - " + right_part %}
-{% elseif left_part %}
-  {% set page_title = left_part %}
-{% elseif right_part %}
-  {% set page_title = right_part %}
-{% else %}
-  {% set page_title = "Match" %}
-{% endif %}
-<title>{{ page_title }}</title>
 <style>
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  padding: 8px;
-  max-width: 100vw;
-  background: #121212;
-  color: #ffffff;
-}
-a {
-  color: #8ab4f8;
-}
-a:visited {
-  color: #c58af9;
-}
-.toolbar {
+.rating-box {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  width: 100%;
-  max-width: 960px;
-  margin-bottom: 8px;
+  margin: 0 0 8px 0;
   flex-wrap: wrap;
 }
-.page-heading {
-  margin: 0 0 8px 0;
-  font-size: 1.25rem;
-}
-.player-wrap {
-  position: relative;
-  width: 100%;
-  max-width: 960px;
-  aspect-ratio: 16 / 9;
-  background: #000000;
-  margin-bottom: 8px;
-  border: 1px solid #3a3a3a;
-}
-.player-wrap iframe {
-  width: 100%;
-  height: 100%;
+.star-btn {
+  background: transparent;
   border: 0;
+  color: #666666;
+  font-size: 1.35rem;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
 }
-.table-wrap {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
+.star-btn.is-active,
+.star-btn:hover {
+  color: #fbbc04;
 }
-#detail-table {
-  width: 100%;
-  max-width: 960px;
-  border-collapse: collapse;
-}
-#detail-table th,
-#detail-table td {
-  padding: 6px;
-  text-align: left;
-  vertical-align: top;
-  border: 1px solid #3a3a3a;
-}
-#detail-table th {
-  width: 180px;
-  white-space: nowrap;
-  background: #1e1e1e;
-}
-#detail-table td.col-video {
-  white-space: normal;
-  overflow-wrap: anywhere;
+.rating-summary {
+  font-size: 0.92rem;
+  color: #cccccc;
 }
 </style>
-</head>
-<body>
-<div class="toolbar">
-  <a id="back-to-list" href="../">← Back to list</a>
-  <a id="next-video" href="#">Next video →</a>
+<div class="rating-box" id="rating-widget" data-slug="{{ item.slug }}">
+  <span class="rating-summary" id="rating-summary">Rating: — (0)</span>
+  <span id="star-buttons" role="group" aria-label="Rate this video from 1 to 5 stars">
+    <button type="button" class="star-btn" data-rating="1" aria-label="1 star">★</button>
+    <button type="button" class="star-btn" data-rating="2" aria-label="2 stars">★</button>
+    <button type="button" class="star-btn" data-rating="3" aria-label="3 stars">★</button>
+    <button type="button" class="star-btn" data-rating="4" aria-label="4 stars">★</button>
+    <button type="button" class="star-btn" data-rating="5" aria-label="5 stars">★</button>
+  </span>
+  <span class="rating-summary" id="rating-status"></span>
 </div>
-<h1 class="page-heading">{{ page_title }}</h1>
-
-{% if yt_id %}
-  {% set embed_src = "https://www.youtube.com/embed/" + yt_id %}
-  {% if start_sec and (start_sec | int) > 0 %}
-    {% set embed_src = embed_src + "?start=" + (start_sec | int) %}
-  {% endif %}
-  <div class="player-wrap">
-    <iframe
-      src="{{ embed_src }}"
-      title="{{ page_title }}"
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-      allowfullscreen
-    ></iframe>
-  </div>
-{% endif %}
-
-{% set has_quality_col = false %}
-{% for key, value in item %}
-  {% if key == "Quality" %}
-    {% set has_quality_col = true %}
-  {% endif %}
-{% endfor %}
-
-<div class="table-wrap">
-  <table id="detail-table">
-    <tbody>
-      {% for key, value in item %}
-        {% if key != "slug" and key != "Video Title" and key != "Count" %}
-          {% set display_key = "Last Period" if key == "Last Round" else key %}
-          {% if key == "Video" %}
-            <tr>
-              <th>{{ display_key }}</th>
-              <td class="col-video">
-                {% if value %}
-                  <a href="{{ value }}" target="_blank" rel="noopener">{{ video_link_label }}</a>
-                {% endif %}
-              </td>
-            </tr>
-          {% elseif key == "Quality" %}
-            <tr>
-              <th>{{ display_key }}</th>
-              <td>{{ video_quality }}</td>
-            </tr>
-          {% else %}
-            <tr>
-              <th>{{ display_key }}</th>
-              <td>{{ value }}</td>
-            </tr>
-          {% endif %}
-        {% endif %}
-      {% endfor %}
-      {% if not has_quality_col and video_quality %}
-        <tr>
-          <th>Quality</th>
-          <td>{{ video_quality }}</td>
-        </tr>
-      {% endif %}
-    </tbody>
-  </table>
-</div>
-
 <script>
-document.addEventListener("DOMContentLoaded", () => {
-  const currentSlug = "{{ item.slug }}";
-  const allSlugs = [
-    {%- for row in wr -%}
-      {%- if row.slug and row.slug != item.slug -%}"{{ row.slug }}",{%- endif -%}
-    {%- endfor -%}
-  ];
+document.addEventListener("DOMContentLoaded", async () => {
+  const API_BASE = "https://REPLACE_WITH_YOUR_WORKER_URL";
+  const widget = document.getElementById("rating-widget");
+  if (!widget || API_BASE.includes("REPLACE_WITH_YOUR_WORKER_URL")) return;
 
-  const nextLink = document.getElementById("next-video");
-  if (nextLink) {
-    let nextSlug = null;
-    try {
-      const raw = sessionStorage.getItem("wrListState");
-      if (raw) {
-        const { visibleSlugs } = JSON.parse(raw);
-        if (Array.isArray(visibleSlugs) && visibleSlugs.length > 0) {
-          const idx = visibleSlugs.indexOf(currentSlug);
-          if (idx !== -1 && idx + 1 < visibleSlugs.length) {
-            nextSlug = visibleSlugs[idx + 1];
-          }
-        }
-      }
-    } catch (_) {
-      // Fallback to random below
-    }
+  const slug = widget.dataset.slug;
+  const summaryEl = document.getElementById("rating-summary");
+  const statusEl = document.getElementById("rating-status");
+  const stars = Array.from(widget.querySelectorAll(".star-btn"));
+  const storageKey = `wr_voted_${slug}`;
 
-    if (nextSlug) {
-      nextLink.textContent = "Next video →";
-      nextLink.href = `../${nextSlug}/`;
-    } else if (allSlugs.length > 0) {
-      const pick = allSlugs[Math.floor(Math.random() * allSlugs.length)];
-      nextLink.textContent = "Random next video →";
-      nextLink.href = `../${pick}/`;
-    } else {
-      nextLink.style.display = "none";
-    }
-  }
-
-  const backLink = document.getElementById("back-to-list");
-  if (backLink) {
-    backLink.addEventListener("click", () => {
-      sessionStorage.setItem("wrRestoreList", "1");
+  function paintStars(selected) {
+    stars.forEach((btn) => {
+      const val = Number(btn.dataset.rating);
+      btn.classList.toggle("is-active", val <= selected);
     });
   }
+
+  const savedVote = Number(localStorage.getItem(storageKey) || 0);
+  if (savedVote >= 1 && savedVote <= 5) {
+    paintStars(savedVote);
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/ratings/${encodeURIComponent(slug)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.count > 0 && data.avg !== null) {
+        summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
+      }
+    }
+  } catch (_) {}
+
+  stars.forEach((btn) => {
+    btn.addEventListener("mouseenter", () => paintStars(Number(btn.dataset.rating)));
+    btn.addEventListener("mouseleave", () => {
+      const current = Number(localStorage.getItem(storageKey) || 0);
+      paintStars(current);
+    });
+    btn.addEventListener("click", async () => {
+      const rating = Number(btn.dataset.rating);
+      statusEl.textContent = "Saving...";
+      try {
+        const res = await fetch(`${API_BASE}/vote`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ slug, rating })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = data.error || "Could not save vote";
+          return;
+        }
+        localStorage.setItem(storageKey, String(rating));
+        paintStars(rating);
+        summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
+        statusEl.textContent = "Saved";
+      } catch (_) {
+        statusEl.textContent = "Network error";
+      }
+    });
+  });
 });
 </script>
-</body>
-</html>
