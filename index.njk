@@ -220,6 +220,13 @@ button:hover {
   <span class="last-update">Updated: {{ wrMeta.lastUpdated if wrMeta and wrMeta.lastUpdated else "12/17/26" }}</span>
 </div>
 {% if wr and (wr | length) > 0 %}
+{% set col_count = 1 %}
+{% for key, value in wr[0] %}
+  {% if key != "slug" and key != "Video Title" and key != "Count" %}
+    {% set col_count = col_count + 1 %}
+  {% endif %}
+{% endfor %}
+{% set rating_col_idx = col_count %}
 <div class="table-wrap">
   <table id="data-table">
     <thead>
@@ -234,6 +241,7 @@ button:hover {
             </th>
           {% endif %}
         {% endfor %}
+        <th class="col-label col-rating">Rating</th>
       </tr>
       {% set col_idx = 1 %}
       <tr id="header-filter-row">
@@ -296,6 +304,24 @@ button:hover {
             {% set col_idx = col_idx + 1 %}
           {% endif %}
         {% endfor %}
+        <th class="col-rating">
+          <div class="filter-cell">
+            <input
+              type="search"
+              class="col-filter"
+              data-col="{{ rating_col_idx }}"
+              aria-label="Rating"
+            >
+            <button
+              type="button"
+              class="sort-btn"
+              data-col="{{ rating_col_idx }}"
+              data-sort-type="number"
+              title="Sort by Rating"
+              aria-label="Sort by Rating"
+            >↕</button>
+          </div>
+        </th>
       </tr>
     </thead>
     <tbody>
@@ -342,6 +368,7 @@ button:hover {
               {% endif %}
             {% endif %}
           {% endfor %}
+          <td class="col-rating" data-sort-value="-1">—</td>
         </tr>
       {% endfor %}
     </tbody>
@@ -349,6 +376,7 @@ button:hover {
 </div>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
+  const RATINGS_API_BASE = "https://REPLACE_WITH_YOUR_WORKER_URL";
   const table = document.getElementById("data-table");
   if (!table) return;
   const tbody = table.querySelector("tbody");
@@ -695,7 +723,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let lastCol = null;
   sortButtons.forEach((btn) => {
     const colIdx = Number(btn.dataset.col);
-    const isQuality = btn.dataset.sortType === "quality";
+    const sortType = btn.dataset.sortType;
     btn.addEventListener("click", () => {
       if (lastCol === colIdx) {
         sortDir *= -1;
@@ -710,8 +738,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
         const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
 
-        if (isQuality) {
+        if (sortType === "quality") {
           return (getQualityScore(aVal) - getQualityScore(bVal)) * sortDir;
+        }
+        if (sortType === "number") {
+          return (Number(aVal) - Number(bVal)) * sortDir;
         }
 
         return aVal.localeCompare(bVal, undefined, { numeric: true }) * sortDir;
@@ -804,6 +835,31 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!restoreListState()) {
     shuffleRows();
   }
+
+  (async function loadRatings() {
+    if (!RATINGS_API_BASE || RATINGS_API_BASE.includes("REPLACE_WITH_YOUR_WORKER_URL")) return;
+    try {
+      const res = await fetch(`${RATINGS_API_BASE}/ratings`);
+      if (!res.ok) return;
+      const { ratings } = await res.json();
+      if (!ratings) return;
+
+      Array.from(tbody.rows).forEach((row) => {
+        const slug = row.dataset.slug;
+        const cell = row.querySelector(".col-rating");
+        if (!slug || !cell) return;
+        const entry = ratings[slug];
+        if (entry && entry.count > 0) {
+          const avgNum = Number(entry.avg);
+          cell.textContent = `${avgNum.toFixed(1)} (${entry.count})`;
+          cell.dataset.sortValue = String(avgNum);
+        } else {
+          cell.textContent = "—";
+          cell.dataset.sortValue = "-1";
+        }
+      });
+    } catch (_) {}
+  })();
 });
 </script>
 {% else %}
