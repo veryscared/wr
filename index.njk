@@ -376,7 +376,7 @@ button:hover {
 </div>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
-  const RATINGS_API_BASE = "https://veryscared1.workers.dev";
+  const RATINGS_API_BASE = "https://wr-ratings.veryscared1.workers.dev";
   const table = document.getElementById("data-table");
   if (!table) return;
   const tbody = table.querySelector("tbody");
@@ -832,14 +832,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  if (!restoreListState()) {
-    shuffleRows();
-  }
-
-  (async function loadRatings() {
+  async function loadRatings() {
     if (!RATINGS_API_BASE || RATINGS_API_BASE.includes("REPLACE_WITH_YOUR_WORKER_URL")) return;
     try {
-      const res = await fetch(`${RATINGS_API_BASE}/ratings`);
+      const res = await fetch(`${RATINGS_API_BASE}/ratings`, { cache: "no-store" });
       if (!res.ok) return;
       const { ratings } = await res.json();
       if (!ratings) return;
@@ -858,8 +854,20 @@ document.addEventListener("DOMContentLoaded", () => {
           cell.dataset.sortValue = "-1";
         }
       });
+      applyFilters();
     } catch (_) {}
-  })();
+  }
+
+  if (!restoreListState()) {
+    shuffleRows();
+  }
+
+  loadRatings();
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      loadRatings();
+    }
+  });
 });
 </script>
 {% else %}
