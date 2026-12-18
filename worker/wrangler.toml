@@ -8,4 +8,4 @@ ALLOWED_ORIGIN = "https://veryscared.github.io"
 [[d1_databases]]
 binding = "DB"
 database_name = "wr-ratings-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "ffe492fe-37f3-400e-aec2-5c68c1b55dab"
