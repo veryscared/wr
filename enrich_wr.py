@@ -420,6 +420,22 @@ def main():
         f"and {len(enriched_rows)} rows to {OUT_CSV_PATH}."
     )
 
+seen_slugs: set[str] = set()
+for idx, row in enumerate(raw_rows, 1):
+    url = (row.get("Video") or "").strip()
+    sig = video_signature(url)
+    yt_id = extract_yt_id(url)
+    cached = by_sig.get(sig) or (by_yt_id.get(yt_id) if yt_id else None) or {}
+
+    preferred_slug = (cached.get("slug") or row.get("slug") or "").strip()
+    base = preferred_slug or build_base_slug(url, idx)
+    candidate = base
+    counter = 2
+    while candidate in seen_slugs:
+        candidate = f"{base}-{counter}"
+        counter += 1
+    slug = candidate
+    seen_slugs.add(slug)
 
 if __name__ == "__main__":
     main()
