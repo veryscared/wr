@@ -1,0 +1,11 @@
+name = "wr-ratings"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://veryscared.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wr-ratings-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
