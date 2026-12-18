@@ -460,7 +460,7 @@ def main():
     )
 
     push_outputs_to_github(
-        [OUT_CSV_PATH, CACHE_CSV_PATH],
+        [RAW_CSV_PATH, OUT_CSV_PATH, CACHE_CSV_PATH],
         "Update enriched wr.csv",
     )
 
