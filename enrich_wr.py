@@ -10,9 +10,9 @@ import time
 import urllib.parse
 import urllib.request
 
-CSV_PATH = "_data/wr.csv"
-TITLES_CACHE_PATH = "_data/titles.json"
-QUALITY_CACHE_PATH = "_data/quality.json"
+RAW_CSV_PATH = "_data/raw_wr.csv"
+CACHE_CSV_PATH = "_data/wr_cache.csv"
+OUT_CSV_PATH = "_data/wr.csv"
 
 BAD_TITLES = {"", "-", "- youtube", "youtube", "before you continue to youtube"}
 
@@ -52,9 +52,9 @@ def parse_timestamp_seconds(raw_ts: str | None) -> int | None:
     return None
 
 
-def extract_timestamp_suffix(url: str) -> str:
+def extract_timestamp_seconds_from_url(url: str) -> int | None:
     if not url:
-        return ""
+        return None
     parsed = urllib.parse.urlparse(url.strip())
     query_params = urllib.parse.parse_qs(parsed.query)
 
@@ -74,14 +74,23 @@ def extract_timestamp_suffix(url: str) -> str:
         if m:
             ts_raw = m.group(1)
 
-    secs = parse_timestamp_seconds(ts_raw)
-    return f"-{secs}" if secs is not None and secs >= 0 else ""
+    return parse_timestamp_seconds(ts_raw)
+
+
+def video_signature(url: str) -> str:
+    clean_url = (url or "").strip()
+    yt_id = extract_yt_id(clean_url)
+    if yt_id:
+        secs = extract_timestamp_seconds_from_url(clean_url)
+        return f"{yt_id}:{secs}" if secs is not None else yt_id
+    return clean_url
 
 
 def build_base_slug(url: str, fallback_index: int) -> str:
     yt_id = extract_yt_id(url)
     if yt_id:
-        return f"{yt_id}{extract_timestamp_suffix(url)}"
+        secs = extract_timestamp_seconds_from_url(url)
+        return f"{yt_id}-{secs}" if secs is not None and secs >= 0 else yt_id
     return f"item-{fallback_index}"
 
 
@@ -246,66 +255,79 @@ def fetch_quality_ytdlp(yt_id: str) -> str:
     return ""
 
 
-def load_optional_json(path: str) -> dict:
-    if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            if isinstance(data, dict):
-                return data
-    return {}
+def load_cache_rows(path: str) -> list[dict[str, str]]:
+    if not os.path.exists(path):
+        return []
+    with open(path, "r", encoding="utf-8-sig", newline="") as f:
+        return [dict(r) for r in csv.DictReader(f)]
 
 
 def main():
-    title_map: dict[str, str] = {}
-    for k, v in load_optional_json(TITLES_CACHE_PATH).items():
-        cleaned = clean_title(v if isinstance(v, str) else "")
-        if cleaned:
-            title_map[k] = cleaned
+    if not os.path.exists(RAW_CSV_PATH):
+        raise FileNotFoundError(
+            f"Missing {RAW_CSV_PATH}. Export your CryptPad CSV to {RAW_CSV_PATH} first."
+        )
 
-    quality_map: dict[str, str] = {}
-    for k, v in load_optional_json(QUALITY_CACHE_PATH).items():
-        if isinstance(v, str) and v.strip():
-            quality_map[k] = v.strip()
+    # Load existing cache CSV, or seed from existing _data/wr.csv on first run
+    seed_rows = load_cache_rows(CACHE_CSV_PATH)
+    if not seed_rows and os.path.exists(OUT_CSV_PATH):
+        seed_rows = load_cache_rows(OUT_CSV_PATH)
 
-    with open(CSV_PATH, "r", encoding="utf-8-sig", newline="") as f:
+    by_sig: dict[str, dict[str, str]] = {}
+    by_yt_id: dict[str, dict[str, str]] = {}
+    for r in seed_rows:
+        url = (r.get("Video") or "").strip()
+        sig = (r.get("signature") or "").strip() or video_signature(url)
+        yt_id = extract_yt_id(url)
+        entry = {
+            "signature": sig,
+            "Video": url,
+            "slug": (r.get("slug") or "").strip(),
+            "Video Title": clean_title(r.get("Video Title")),
+            "Quality": (r.get("Quality") or "").strip(),
+        }
+        if sig and sig not in by_sig:
+            by_sig[sig] = entry
+        if yt_id and yt_id not in by_yt_id:
+            by_yt_id[yt_id] = entry
+
+    with open(RAW_CSV_PATH, "r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
-        fieldnames = list(reader.fieldnames or [])
-        for col in ("slug", "Video Title", "Quality"):
-            if col not in fieldnames:
-                fieldnames.append(col)
-        rows = list(reader)
+        raw_fieldnames = list(reader.fieldnames or [])
+        raw_rows = [dict(r) for r in reader]
 
-    for row in rows:
-        yt_id = extract_yt_id(row.get("Video", ""))
+    # Collect unique video IDs that still lack a title or quality
+    title_by_id: dict[str, str] = {}
+    quality_by_id: dict[str, str] = {}
+    for entry in list(by_yt_id.values()) + list(by_sig.values()):
+        yt_id = extract_yt_id(entry.get("Video", ""))
         if not yt_id:
             continue
-        existing_t = clean_title(row.get("Video Title"))
-        if existing_t and yt_id not in title_map:
-            title_map[yt_id] = existing_t
-        existing_q = (row.get("Quality") or "").strip()
-        if existing_q and yt_id not in quality_map:
-            quality_map[yt_id] = existing_q
+        if entry.get("Video Title") and yt_id not in title_by_id:
+            title_by_id[yt_id] = entry["Video Title"]
+        if entry.get("Quality") and yt_id not in quality_by_id:
+            quality_by_id[yt_id] = entry["Quality"]
 
     unique_ids: list[str] = []
-    seen: set[str] = set()
-    for row in rows:
+    seen_ids: set[str] = set()
+    for row in raw_rows:
         yt_id = extract_yt_id(row.get("Video", ""))
-        if yt_id and yt_id not in seen:
-            seen.add(yt_id)
+        if yt_id and yt_id not in seen_ids:
+            seen_ids.add(yt_id)
             unique_ids.append(yt_id)
 
-    missing_titles = [yt_id for yt_id in unique_ids if not title_map.get(yt_id)]
-    missing_qualities = [yt_id for yt_id in unique_ids if not quality_map.get(yt_id)]
+    missing_titles = [yt_id for yt_id in unique_ids if not title_by_id.get(yt_id)]
+    missing_qualities = [yt_id for yt_id in unique_ids if not quality_by_id.get(yt_id)]
     print(
-        f"Unique videos: {len(unique_ids)} | "
-        f"Missing titles: {len(missing_titles)} | "
-        f"Missing qualities: {len(missing_qualities)}"
+        f"Raw rows: {len(raw_rows)} | Unique videos: {len(unique_ids)} | "
+        f"New titles to fetch: {len(missing_titles)} | "
+        f"New qualities to fetch: {len(missing_qualities)}"
     )
 
     for idx, yt_id in enumerate(missing_titles, 1):
         t = fetch_title(yt_id)
         if t:
-            title_map[yt_id] = t
+            title_by_id[yt_id] = t
         print(f"[Title {idx}/{len(missing_titles)}] {yt_id} -> {t or 'unavailable'}")
         if idx < len(missing_titles):
             time.sleep(random.uniform(0.3, 0.7))
@@ -313,54 +335,90 @@ def main():
     for idx, yt_id in enumerate(missing_qualities, 1):
         q = fetch_quality_ytdlp(yt_id)
         if q:
-            quality_map[yt_id] = q
+            quality_by_id[yt_id] = q
         print(f"[Quality {idx}/{len(missing_qualities)}] {yt_id} -> {q or 'unavailable'}")
         if idx < len(missing_qualities):
             time.sleep(random.uniform(0.3, 0.7))
 
-    # Preserve existing slugs; generate deterministic YouTube ID (+ timestamp) slugs for blank ones
+    # Reserve existing slugs from cache/seed so slugs stay persistent across exports
     used_slugs: set[str] = set()
-    for row in rows:
-        existing_slug = (row.get("slug") or "").strip()
-        if existing_slug:
-            used_slugs.add(existing_slug)
+    for entry in by_sig.values():
+        if entry.get("slug"):
+            used_slugs.add(entry["slug"])
 
-    for idx, row in enumerate(rows, 1):
-        existing_slug = (row.get("slug") or "").strip()
-        if existing_slug:
-            row["slug"] = existing_slug
-        else:
-            base = build_base_slug(row.get("Video", ""), idx)
+    out_fieldnames = list(raw_fieldnames)
+    for col in ("slug", "Video Title", "Quality"):
+        if col not in out_fieldnames:
+            out_fieldnames.append(col)
+
+    enriched_rows: list[dict[str, str]] = []
+    cache_records: list[dict[str, str]] = []
+    seen_cache_sigs: set[str] = set()
+
+    for idx, row in enumerate(raw_rows, 1):
+        url = (row.get("Video") or "").strip()
+        sig = video_signature(url)
+        yt_id = extract_yt_id(url)
+        cached = by_sig.get(sig) or (by_yt_id.get(yt_id) if yt_id else None) or {}
+
+        slug = (cached.get("slug") or "").strip()
+        if not slug:
+            base = build_base_slug(url, idx)
             candidate = base
             counter = 2
             while candidate in used_slugs:
                 candidate = f"{base}-{counter}"
                 counter += 1
-            row["slug"] = candidate
-            used_slugs.add(candidate)
+            slug = candidate
+            used_slugs.add(slug)
 
-        yt_id = extract_yt_id(row.get("Video", ""))
-        current_t = clean_title(row.get("Video Title"))
-        current_q = (row.get("Quality") or "").strip()
+        title = (
+            clean_title(row.get("Video Title"))
+            or (title_by_id.get(yt_id) if yt_id else "")
+            or cached.get("Video Title")
+            or ""
+        )
+        quality = (
+            (row.get("Quality") or "").strip()
+            or (quality_by_id.get(yt_id) if yt_id else "")
+            or cached.get("Quality")
+            or ""
+        )
 
-        if not current_t and yt_id and title_map.get(yt_id):
-            row["Video Title"] = title_map[yt_id]
-        elif current_t:
-            row["Video Title"] = current_t
-        else:
-            row["Video Title"] = ""
+        merged = dict(row)
+        merged["slug"] = slug
+        merged["Video Title"] = title
+        merged["Quality"] = quality
+        enriched_rows.append(merged)
 
-        if not current_q and yt_id and quality_map.get(yt_id):
-            row["Quality"] = quality_map[yt_id]
-        else:
-            row["Quality"] = current_q
+        if sig and sig not in seen_cache_sigs:
+            seen_cache_sigs.add(sig)
+            cache_records.append(
+                {
+                    "signature": sig,
+                    "Video": url,
+                    "slug": slug,
+                    "Video Title": title,
+                    "Quality": quality,
+                }
+            )
 
-    with open(CSV_PATH, "w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
+    with open(CACHE_CSV_PATH, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(
+            f, fieldnames=["signature", "Video", "slug", "Video Title", "Quality"]
+        )
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(cache_records)
 
-    print(f"Updated {CSV_PATH} with {len(rows)} rows.")
+    with open(OUT_CSV_PATH, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=out_fieldnames)
+        writer.writeheader()
+        writer.writerows(enriched_rows)
+
+    print(
+        f"Wrote {len(cache_records)} cached entries to {CACHE_CSV_PATH} "
+        f"and {len(enriched_rows)} rows to {OUT_CSV_PATH}."
+    )
 
 
 if __name__ == "__main__":
