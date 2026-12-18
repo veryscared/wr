@@ -340,17 +340,12 @@ def main():
         if idx < len(missing_qualities):
             time.sleep(random.uniform(0.3, 0.7))
 
-    # Reserve existing slugs from cache/seed so slugs stay persistent across exports
-    used_slugs: set[str] = set()
-    for entry in by_sig.values():
-        if entry.get("slug"):
-            used_slugs.add(entry["slug"])
-
     out_fieldnames = list(raw_fieldnames)
     for col in ("slug", "Video Title", "Quality"):
         if col not in out_fieldnames:
             out_fieldnames.append(col)
 
+    seen_slugs: set[str] = set()
     enriched_rows: list[dict[str, str]] = []
     cache_records: list[dict[str, str]] = []
     seen_cache_sigs: set[str] = set()
@@ -361,16 +356,15 @@ def main():
         yt_id = extract_yt_id(url)
         cached = by_sig.get(sig) or (by_yt_id.get(yt_id) if yt_id else None) or {}
 
-        slug = (cached.get("slug") or "").strip()
-        if not slug:
-            base = build_base_slug(url, idx)
-            candidate = base
-            counter = 2
-            while candidate in used_slugs:
-                candidate = f"{base}-{counter}"
-                counter += 1
-            slug = candidate
-            used_slugs.add(slug)
+        preferred_slug = (cached.get("slug") or row.get("slug") or "").strip()
+        base = preferred_slug or build_base_slug(url, idx)
+        candidate = base
+        counter = 2
+        while candidate in seen_slugs:
+            candidate = f"{base}-{counter}"
+            counter += 1
+        slug = candidate
+        seen_slugs.add(slug)
 
         title = (
             clean_title(row.get("Video Title"))
@@ -420,22 +414,6 @@ def main():
         f"and {len(enriched_rows)} rows to {OUT_CSV_PATH}."
     )
 
-seen_slugs: set[str] = set()
-for idx, row in enumerate(raw_rows, 1):
-    url = (row.get("Video") or "").strip()
-    sig = video_signature(url)
-    yt_id = extract_yt_id(url)
-    cached = by_sig.get(sig) or (by_yt_id.get(yt_id) if yt_id else None) or {}
-
-    preferred_slug = (cached.get("slug") or row.get("slug") or "").strip()
-    base = preferred_slug or build_base_slug(url, idx)
-    candidate = base
-    counter = 2
-    while candidate in seen_slugs:
-        candidate = f"{base}-{counter}"
-        counter += 1
-    slug = candidate
-    seen_slugs.add(slug)
 
 if __name__ == "__main__":
     main()
