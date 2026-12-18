@@ -1,4 +1,3 @@
-import argparse
 import csv
 import html
 import json
@@ -274,24 +273,27 @@ def run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
 def push_outputs_to_github(paths: list[str], commit_message: str) -> None:
     inside = run_git(["rev-parse", "--is-inside-work-tree"])
     if inside.returncode != 0 or inside.stdout.strip() != "true":
-        print("Skipping git push: current directory is not a Git repository.")
-        return
+        raise RuntimeError(
+            "Cannot push CSV outputs because this folder is not a Git repository. "
+            "Clone the repository and run the script from that clone."
+        )
 
     existing_paths = [p for p in paths if os.path.exists(p)]
     if not existing_paths:
-        print("Skipping git push: no output CSV files found.")
-        return
+        raise RuntimeError("Cannot push CSV outputs: no output files were found.")
 
-    add_proc = run_git(["add", *existing_paths])
+    add_proc = run_git(["add", "--", *existing_paths])
     if add_proc.returncode != 0:
         raise RuntimeError(f"git add failed: {add_proc.stderr.strip()}")
 
-    diff_proc = run_git(["diff", "--cached", "--quiet"])
+    diff_proc = run_git(["diff", "--cached", "--quiet", "--", *existing_paths])
     if diff_proc.returncode == 0:
         print("No CSV changes to commit; skipping git push.")
         return
+    if diff_proc.returncode != 1:
+        raise RuntimeError(f"git diff failed: {diff_proc.stderr.strip()}")
 
-    commit_proc = run_git(["commit", "-m", commit_message])
+    commit_proc = run_git(["commit", "-m", commit_message, "--", *existing_paths])
     if commit_proc.returncode != 0:
         raise RuntimeError(f"git commit failed: {commit_proc.stderr.strip()}")
 
@@ -305,19 +307,7 @@ def push_outputs_to_github(paths: list[str], commit_message: str) -> None:
     print(f"Pushed {', '.join(existing_paths)} to GitHub.")
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Enrich wrestling CSV data.")
-    parser.add_argument(
-        "--push",
-        action="store_true",
-        help="Commit and push updated CSV files to GitHub after writing.",
-    )
-    return parser.parse_args()
-
-
 def main():
-    args = parse_args()
-
     if not os.path.exists(RAW_CSV_PATH):
         raise FileNotFoundError(
             f"Missing {RAW_CSV_PATH}. Export your CryptPad CSV to {RAW_CSV_PATH} first."
@@ -469,11 +459,10 @@ def main():
         f"and {len(enriched_rows)} rows to {OUT_CSV_PATH}."
     )
 
-    if args.push or os.environ.get("PUSH_WR_CSV") == "1":
-        push_outputs_to_github(
-            [OUT_CSV_PATH, CACHE_CSV_PATH],
-            "Update enriched wr.csv",
-        )
+    push_outputs_to_github(
+        [OUT_CSV_PATH, CACHE_CSV_PATH],
+        "Update enriched wr.csv",
+    )
 
 
 if __name__ == "__main__":
