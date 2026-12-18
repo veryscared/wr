@@ -267,6 +267,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (!event.shiftKey && key === "f") {
         event.preventDefault();
+        if (playerReady && player.getPlayerState() !== YT.PlayerState.PLAYING) {
+          player.playVideo();
+        }
         const fullscreenAction = document.fullscreenElement
           ? document.exitFullscreen()
           : iframe.requestFullscreen();
