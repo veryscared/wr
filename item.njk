@@ -105,6 +105,30 @@ a:visited {
   margin: 0 0 8px 0;
   font-size: 1.25rem;
 }
+.rating-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px 0;
+  flex-wrap: wrap;
+}
+.star-btn {
+  background: transparent;
+  border: 0;
+  color: #666666;
+  font-size: 1.35rem;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.star-btn.is-active,
+.star-btn:hover {
+  color: #fbbc04;
+}
+.rating-summary {
+  font-size: 0.92rem;
+  color: #cccccc;
+}
 .player-wrap {
   position: relative;
   width: 100%;
@@ -153,6 +177,18 @@ a:visited {
   <a id="next-video" href="#">Next video →</a>
 </div>
 <h1 class="page-heading">{{ page_title }}</h1>
+
+<div class="rating-box" id="rating-widget" data-slug="{{ item.slug }}">
+  <span class="rating-summary" id="rating-summary">Rating: — (0)</span>
+  <span id="star-buttons" role="group" aria-label="Rate this video from 1 to 5 stars">
+    <button type="button" class="star-btn" data-rating="1" aria-label="1 star">★</button>
+    <button type="button" class="star-btn" data-rating="2" aria-label="2 stars">★</button>
+    <button type="button" class="star-btn" data-rating="3" aria-label="3 stars">★</button>
+    <button type="button" class="star-btn" data-rating="4" aria-label="4 stars">★</button>
+    <button type="button" class="star-btn" data-rating="5" aria-label="5 stars">★</button>
+  </span>
+  <span class="rating-summary" id="rating-status"></span>
+</div>
 
 {% if yt_id %}
   {% set embed_src = "https://www.youtube.com/embed/" + yt_id %}
@@ -215,7 +251,7 @@ a:visited {
 </div>
 
 <script>
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const currentSlug = "{{ item.slug }}";
   const allSlugs = [
     {%- for row in wr -%}
@@ -257,6 +293,69 @@ document.addEventListener("DOMContentLoaded", () => {
   if (backLink) {
     backLink.addEventListener("click", () => {
       sessionStorage.setItem("wrRestoreList", "1");
+    });
+  }
+
+  const API_BASE = "https://veryscared1.workers.dev";
+  const widget = document.getElementById("rating-widget");
+  if (widget && !API_BASE.includes("REPLACE_WITH_YOUR_WORKER_URL")) {
+    const slug = widget.dataset.slug;
+    const summaryEl = document.getElementById("rating-summary");
+    const statusEl = document.getElementById("rating-status");
+    const stars = Array.from(widget.querySelectorAll(".star-btn"));
+    const storageKey = `wr_voted_${slug}`;
+
+    function paintStars(selected) {
+      stars.forEach((btn) => {
+        const val = Number(btn.dataset.rating);
+        btn.classList.toggle("is-active", val <= selected);
+      });
+    }
+
+    const savedVote = Number(localStorage.getItem(storageKey) || 0);
+    if (savedVote >= 1 && savedVote <= 5) {
+      paintStars(savedVote);
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/ratings/${encodeURIComponent(slug)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.count > 0 && data.avg !== null) {
+          summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
+        }
+      }
+    } catch (_) {}
+
+    stars.forEach((btn) => {
+      btn.addEventListener("mouseenter", () => paintStars(Number(btn.dataset.rating)));
+      btn.addEventListener("mouseleave", () => {
+        const current = Number(localStorage.getItem(storageKey) || 0);
+        paintStars(current);
+      });
+      btn.addEventListener("click", async () => {
+        const rating = Number(btn.dataset.rating);
+        statusEl.textContent = "Saving...";
+        try {
+          const res = await fetch(`${API_BASE}/vote`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ slug, rating })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            statusEl.textContent = data.error || "Could not save vote";
+            return;
+          }
+          localStorage.setItem(storageKey, String(rating));
+          paintStars(rating);
+          summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
+          statusEl.textContent = "Saved";
+        } catch (_) {
+          statusEl.textContent = "Network error";
+        }
+      });
     });
   }
 });
