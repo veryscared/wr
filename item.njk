@@ -252,10 +252,10 @@ a:visited {
 
 <script>
 document.addEventListener("DOMContentLoaded", async () => {
-  const currentSlug = "{{ item.slug }}";
+  const currentSlug = {{ item.slug | dump | safe }};
   const allSlugs = [
     {%- for row in wr -%}
-      {%- if row.slug and row.slug != item.slug -%}"{{ row.slug }}",{%- endif -%}
+      {%- if row.slug and row.slug != item.slug -%}{{ row.slug | dump | safe }},{%- endif -%}
     {%- endfor -%}
   ];
 
@@ -273,9 +273,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
         }
       }
-    } catch (_) {
-      // Fallback to random below
-    }
+    } catch (_) {}
 
     if (nextSlug) {
       nextLink.textContent = "Next video →";
@@ -298,66 +296,66 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const API_BASE = "https://wr-ratings.veryscared1.workers.dev";
   const widget = document.getElementById("rating-widget");
-  if (widget && !API_BASE.includes("https://wr-ratings.veryscared1.workers.dev")) {
-    const slug = widget.dataset.slug;
-    const summaryEl = document.getElementById("rating-summary");
-    const statusEl = document.getElementById("rating-status");
-    const stars = Array.from(widget.querySelectorAll(".star-btn"));
-    const storageKey = `wr_voted_${slug}`;
+  if (!widget || API_BASE.includes("REPLACE_WITH_YOUR_WORKER_URL")) return;
 
-    function paintStars(selected) {
-      stars.forEach((btn) => {
-        const val = Number(btn.dataset.rating);
-        btn.classList.toggle("is-active", val <= selected);
-      });
-    }
+  const slug = widget.dataset.slug;
+  const summaryEl = document.getElementById("rating-summary");
+  const statusEl = document.getElementById("rating-status");
+  const stars = Array.from(widget.querySelectorAll(".star-btn"));
+  const storageKey = `wr_voted_${slug}`;
 
-    const savedVote = Number(localStorage.getItem(storageKey) || 0);
-    if (savedVote >= 1 && savedVote <= 5) {
-      paintStars(savedVote);
-    }
-
-    try {
-      const res = await fetch(`${API_BASE}/ratings/${encodeURIComponent(slug)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.count > 0 && data.avg !== null) {
-          summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
-        }
-      }
-    } catch (_) {}
-
+  function paintStars(selected) {
     stars.forEach((btn) => {
-      btn.addEventListener("mouseenter", () => paintStars(Number(btn.dataset.rating)));
-      btn.addEventListener("mouseleave", () => {
-        const current = Number(localStorage.getItem(storageKey) || 0);
-        paintStars(current);
-      });
-      btn.addEventListener("click", async () => {
-        const rating = Number(btn.dataset.rating);
-        statusEl.textContent = "Saving...";
-        try {
-          const res = await fetch(`${API_BASE}/vote`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ slug, rating })
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            statusEl.textContent = data.error || "Could not save vote";
-            return;
-          }
-          localStorage.setItem(storageKey, String(rating));
-          paintStars(rating);
-          summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
-          statusEl.textContent = "Saved";
-        } catch (_) {
-          statusEl.textContent = "Network error";
-        }
-      });
+      const val = Number(btn.dataset.rating);
+      btn.classList.toggle("is-active", val <= selected);
     });
   }
+
+  const savedVote = Number(localStorage.getItem(storageKey) || 0);
+  if (savedVote >= 1 && savedVote <= 5) {
+    paintStars(savedVote);
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/ratings/${encodeURIComponent(slug)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.count > 0 && data.avg !== null) {
+        summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
+      }
+    }
+  } catch (_) {}
+
+  stars.forEach((btn) => {
+    btn.addEventListener("mouseenter", () => paintStars(Number(btn.dataset.rating)));
+    btn.addEventListener("mouseleave", () => {
+      const current = Number(localStorage.getItem(storageKey) || 0);
+      paintStars(current);
+    });
+    btn.addEventListener("click", async () => {
+      const rating = Number(btn.dataset.rating);
+      statusEl.textContent = "Saving...";
+      try {
+        const res = await fetch(`${API_BASE}/vote`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ slug, rating })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = data.error || "Could not save vote";
+          return;
+        }
+        localStorage.setItem(storageKey, String(rating));
+        paintStars(rating);
+        summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
+        statusEl.textContent = "Saved";
+      } catch (_) {
+        statusEl.textContent = "Network error";
+      }
+    });
+  });
 });
 </script>
 </body>
