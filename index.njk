@@ -4,245 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wr</title>
-<style>
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  padding: 8px;
-  max-width: 100vw;
-  background: #121212;
-  color: #ffffff;
-}
-a {
-  color: #8ab4f8;
-}
-a:visited {
-  color: #c58af9;
-}
-.col-rating a {
-  text-decoration: none;
-}
-.col-rating a:hover {
-  text-decoration: underline;
-}
-button,
-input,
-select {
-  background: #1e1e1e;
-  color: #ffffff;
-  border: 1px solid #555555;
-}
-button {
-  padding: 4px 8px;
-  cursor: pointer;
-}
-button:hover {
-  background: #2c2c2c;
-}
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
-}
-.toolbar-left {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.last-update {
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 0.9rem;
-}
-.table-wrap {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-}
-#data-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-#data-table th,
-#data-table td {
-  padding: 6px;
-  text-align: left;
-  vertical-align: top;
-  white-space: nowrap;
-  border: 1px solid #3a3a3a;
-}
-#data-table th.col-label {
-  padding: 5px 6px;
-  background: #181818;
-  font-size: 0.88rem;
-  cursor: pointer;
-  user-select: none;
-}
-#data-table th.col-label:hover,
-#data-table th.corner-header:hover {
-  background: #242424;
-}
-#data-table th.corner-header {
-  background: #181818;
-  cursor: pointer;
-  user-select: none;
-}
-#data-table th.col-school,
-#data-table td.col-school {
-  white-space: normal;
-  max-width: 165px;
-  width: 165px;
-}
-.school-clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-height: 1.25;
-  max-height: 80px;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-#data-table th.col-school .col-filter {
-  min-width: 0;
-  width: 100%;
-}
-#data-table th.col-video,
-#data-table td.col-video {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  max-width: 480px;
-}
-#data-table th.col-video .col-filter {
-  min-width: 160px;
-}
-.video-clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-height: 1.35;
-  max-height: 67.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.filter-cell {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-}
-.dual-slider-col {
-  display: flex;
-  flex-direction: column;
-  width: 86px;
-  min-width: 86px;
-  flex: 0 0 auto;
-}
-.dual-slider-track-wrap {
-  position: relative;
-  width: 100%;
-  height: 24px;
-  background: #1e1e1e;
-  border: 1px solid #555555;
-  border-radius: 3px;
-}
-.dual-slider-rail {
-  position: absolute;
-  left: 7px;
-  right: 7px;
-  top: 50%;
-  height: 4px;
-  transform: translateY(-50%);
-  background: #3a3a3a;
-  border-radius: 2px;
-  pointer-events: none;
-}
-.dual-slider-fill {
-  position: absolute;
-  top: 50%;
-  height: 4px;
-  transform: translateY(-50%);
-  background: #8ab4f8;
-  border-radius: 2px;
-  pointer-events: none;
-}
-.dual-knob {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  pointer-events: none;
-  -webkit-appearance: none;
-  appearance: none;
-}
-.dual-knob::-webkit-slider-runnable-track {
-  height: 24px;
-  background: transparent;
-  border: 0;
-}
-.dual-knob::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  pointer-events: auto;
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  background: #ffffff;
-  border: 2px solid #8ab4f8;
-  cursor: pointer;
-}
-.dual-knob::-moz-range-track {
-  height: 24px;
-  background: transparent;
-  border: 0;
-}
-.dual-knob::-moz-range-thumb {
-  pointer-events: auto;
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  background: #ffffff;
-  border: 2px solid #8ab4f8;
-  cursor: pointer;
-}
-.dual-slider-readout {
-  display: none;
-  margin-top: 3px;
-  font-size: 0.72rem;
-  line-height: 1.15;
-  color: #8ab4f8;
-  white-space: nowrap;
-}
-.dual-slider-col.is-adjusting .dual-slider-readout {
-  display: block;
-}
-.col-filter {
-  width: 100%;
-  min-width: 75px;
-  height: 24px;
-  padding: 3px 5px;
-  white-space: normal;
-}
-.sort-btn {
-  height: 24px;
-  padding: 2px 6px;
-  cursor: pointer;
-  flex: 0 0 auto;
-}
-.thumb {
-  display: block;
-  width: 120px;
-  height: auto;
-}
-</style>
+<link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <div class="toolbar">
@@ -264,16 +26,19 @@ button:hover {
   <table id="data-table">
     <thead>
       <tr id="header-label-row">
-        <th rowspan="2" class="corner-header" data-col="0" data-sort-type="slug" title="Sort by slug" aria-label="Sort by slug"></th>
+        <th rowspan="2" class="corner-header" data-col="0" data-sort-type="slug" data-default-dir="1" title="Sort by slug" aria-label="Sort by slug"></th>
+        {% set past_win_loss = false %}
         {% set label_col_idx = 1 %}
         {% for key, value in wr[0] %}
           {% if key != "slug" and key != "Video Title" and key != "Count" %}
+            {% if key == "Win / Loss" %}{% set past_win_loss = true %}{% endif %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
             {% set is_school = key == "School/Team" %}
             <th
               class="col-label{% if key == 'Video' %} col-video{% endif %}{% if is_quality %} col-quality{% endif %}{% if is_school %} col-school{% endif %}"
               data-col="{{ label_col_idx }}"
+              data-default-dir="{{ -1 if past_win_loss else 1 }}"
               {% if is_quality %}data-sort-type="quality"{% endif %}
             >
               {{ display_key }}
@@ -281,12 +46,14 @@ button:hover {
             {% set label_col_idx = label_col_idx + 1 %}
           {% endif %}
         {% endfor %}
-        <th class="col-label col-rating" data-col="{{ rating_col_idx }}" data-sort-type="number">Rating</th>
+        <th class="col-label col-rating" data-col="{{ rating_col_idx }}" data-sort-type="number" data-default-dir="-1">Rating</th>
       </tr>
+      {% set past_win_loss = false %}
       {% set col_idx = 1 %}
       <tr id="header-filter-row">
         {% for key, value in wr[0] %}
           {% if key != "slug" and key != "Video Title" and key != "Count" %}
+            {% if key == "Win / Loss" %}{% set past_win_loss = true %}{% endif %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
             {% set is_school = key == "School/Team" %}
@@ -336,6 +103,7 @@ button:hover {
                   type="button"
                   class="sort-btn"
                   data-col="{{ col_idx }}"
+                  data-default-dir="{{ -1 if past_win_loss else 1 }}"
                   {% if is_quality %}data-sort-type="quality"{% endif %}
                   title="Sort by {{ display_key }}"
                   aria-label="Sort by {{ display_key }}"
@@ -351,8 +119,8 @@ button:hover {
               <div class="dual-slider-track-wrap">
                 <div class="dual-slider-rail"></div>
                 <div class="dual-slider-fill"></div>
-                <input type="range" class="dual-knob range-min" min="0" max="5" step="0.1" value="0" aria-label="Min Rating">
-                <input type="range" class="dual-knob range-max" min="0" max="5" step="0.1" value="5" aria-label="Max Rating">
+                <input type="range" class="dual-knob range-min" min="-0.1" max="5" step="0.1" value="-0.1" aria-label="Min Rating">
+                <input type="range" class="dual-knob range-max" min="-0.1" max="5" step="0.1" value="5" aria-label="Max Rating">
               </div>
               <div class="dual-slider-readout" aria-live="polite"></div>
             </div>
@@ -361,6 +129,7 @@ button:hover {
               class="sort-btn"
               data-col="{{ rating_col_idx }}"
               data-sort-type="number"
+              data-default-dir="-1"
               title="Sort by Rating"
               aria-label="Sort by Rating"
             >↕</button>
@@ -553,8 +322,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return minVal === maxVal ? a : `${a}–${b}`;
     }
     if (type === "rating") {
-      const a = Number(minVal).toFixed(1);
-      const b = Number(maxVal).toFixed(1);
+      const a = minVal < 0 ? "—" : Number(minVal).toFixed(1);
+      const b = maxVal < 0 ? "—" : Number(maxVal).toFixed(1);
       return a === b ? a : `${a}–${b}`;
     }
     return "";
@@ -678,7 +447,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (r.type === "rating") {
           const score = Number(cell?.dataset.sortValue ?? -1);
-          if (score < 0) return false;
+          if (score < 0) return minVal < 0;
           return score >= minVal && score <= maxVal;
         }
         return true;
@@ -782,14 +551,14 @@ document.addEventListener("DOMContentLoaded", () => {
   let sortDir = 1;
   let lastCol = null;
 
-  function sortByColumn(colIdx, sortType, explicitDir = null) {
+  function sortByColumn(colIdx, sortType, explicitDir = null, defaultDir = 1) {
     if (explicitDir !== null) {
       sortDir = explicitDir;
       lastCol = colIdx;
     } else if (lastCol === colIdx) {
       sortDir *= -1;
     } else {
-      sortDir = 1;
+      sortDir = defaultDir;
       lastCol = colIdx;
     }
 
@@ -822,13 +591,15 @@ document.addEventListener("DOMContentLoaded", () => {
   sortButtons.forEach((btn) => {
     const colIdx = Number(btn.dataset.col);
     const sortType = btn.dataset.sortType;
-    btn.addEventListener("click", () => sortByColumn(colIdx, sortType));
+    const defaultDir = Number(btn.dataset.defaultDir || 1);
+    btn.addEventListener("click", () => sortByColumn(colIdx, sortType, null, defaultDir));
   });
 
   headerLabels.forEach((th) => {
     const colIdx = Number(th.dataset.col);
     const sortType = th.dataset.sortType;
-    th.addEventListener("click", () => sortByColumn(colIdx, sortType));
+    const defaultDir = Number(th.dataset.defaultDir || 1);
+    th.addEventListener("click", () => sortByColumn(colIdx, sortType, null, defaultDir));
   });
 
   function saveListState() {
@@ -945,7 +716,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   if (!restoreListState()) {
-    sortByColumn(0, "slug", 1);
+    sortByColumn(0, "slug", 1, 1);
   }
 
   loadRatings();
