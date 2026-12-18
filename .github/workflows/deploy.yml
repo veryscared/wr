@@ -29,7 +29,3 @@ jobs:
         run: sleep 10
       - id: deployment
         uses: actions/deploy-pages@v4
-        
-concurrency:
-  group: "pages-deploy"
-  cancel-in-progress: false
