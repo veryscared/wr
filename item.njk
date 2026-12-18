@@ -178,18 +178,6 @@ a:visited {
 </div>
 <h1 class="page-heading">{{ page_title }}</h1>
 
-<div class="rating-box" id="rating-widget" data-slug="{{ item.slug }}">
-  <span class="rating-summary" id="rating-summary">Rating: — (0)</span>
-  <span id="star-buttons" role="group" aria-label="Rate this video from 1 to 5 stars">
-    <button type="button" class="star-btn" data-rating="1" aria-label="1 star">★</button>
-    <button type="button" class="star-btn" data-rating="2" aria-label="2 stars">★</button>
-    <button type="button" class="star-btn" data-rating="3" aria-label="3 stars">★</button>
-    <button type="button" class="star-btn" data-rating="4" aria-label="4 stars">★</button>
-    <button type="button" class="star-btn" data-rating="5" aria-label="5 stars">★</button>
-  </span>
-  <span class="rating-summary" id="rating-status"></span>
-</div>
-
 {% if yt_id %}
   {% set embed_src = "https://www.youtube.com/embed/" + yt_id %}
   {% if start_sec and (start_sec | int) > 0 %}
@@ -204,6 +192,18 @@ a:visited {
     ></iframe>
   </div>
 {% endif %}
+
+<div class="rating-box" id="rating-widget" data-slug="{{ item.slug }}">
+  <span class="rating-summary" id="rating-summary">Rating: — (0)</span>
+  <span id="star-buttons" role="group" aria-label="Rate this video from 1 to 5 stars">
+    <button type="button" class="star-btn" data-rating="1" aria-label="1 star">★</button>
+    <button type="button" class="star-btn" data-rating="2" aria-label="2 stars">★</button>
+    <button type="button" class="star-btn" data-rating="3" aria-label="3 stars">★</button>
+    <button type="button" class="star-btn" data-rating="4" aria-label="4 stars">★</button>
+    <button type="button" class="star-btn" data-rating="5" aria-label="5 stars">★</button>
+  </span>
+  <span class="rating-summary" id="rating-status"></span>
+</div>
 
 {% set has_quality_col = false %}
 {% for key, value in item %}
