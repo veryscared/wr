@@ -93,10 +93,28 @@ button:hover {
   margin-bottom: 8px;
   border: 1px solid #3a3a3a;
 }
+.player-wrap:fullscreen {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  aspect-ratio: auto;
+  margin: 0;
+  border: 0;
+}
 .player-wrap iframe {
+  display: block;
   width: 100%;
   height: 100%;
   border: 0;
+}
+.player-input-shield {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+.player-wrap.controls-hidden .player-input-shield {
+  pointer-events: auto;
 }
 .table-wrap {
   width: 100%;

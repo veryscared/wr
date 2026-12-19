@@ -89,7 +89,7 @@ permalink: "/{{ item.slug }}/"
   {% if start_sec and (start_sec | int) > 0 %}
     {% set embed_src = embed_src + "&start=" + (start_sec | int) %}
   {% endif %}
-  <div class="player-wrap">
+  <div class="player-wrap" id="player-wrap">
     <iframe
       id="youtube-player"
       src="{{ embed_src }}"
@@ -97,6 +97,7 @@ permalink: "/{{ item.slug }}/"
       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
       allowfullscreen
     ></iframe>
+    <div class="player-input-shield" aria-hidden="true"></div>
   </div>
 {% endif %}
 
@@ -203,6 +204,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const iframe = document.getElementById("youtube-player");
   if (iframe) {
+    const playerWrap = document.getElementById("player-wrap");
     let player;
     let playerReady = false;
     const playerUrl = new URL(iframe.src);
@@ -265,6 +267,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         return;
       }
+      if (!event.shiftKey && key === "x") {
+        event.preventDefault();
+        playerWrap.classList.toggle("controls-hidden");
+        return;
+      }
       if (!event.shiftKey && key === "f") {
         event.preventDefault();
         if (playerReady && player.getPlayerState() !== YT.PlayerState.PLAYING) {
@@ -272,7 +279,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const fullscreenAction = document.fullscreenElement
           ? document.exitFullscreen()
-          : iframe.requestFullscreen();
+          : playerWrap.requestFullscreen();
         fullscreenAction.catch((error) => {
           console.error("Could not toggle video fullscreen:", error);
         });
