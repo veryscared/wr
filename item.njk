@@ -112,7 +112,14 @@ permalink: "/{{ item.slug }}/"
   </span>
   <span class="rating-summary" id="rating-status"></span>
   <span class="suggestion-widget" id="suggestion-widget" data-slug="{{ item.slug }}" data-title="{{ page_title }}">
-    <button type="button" class="suggestion-action" id="suggestion-submit" aria-label="Suggest changes">✎</button>
+    <button type="button" class="suggestion-action" id="suggestion-submit" aria-label="Suggest changes">
+      <svg class="pencil-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path class="pencil-body" d="M9 4h6v14H9z"/>
+        <path class="pencil-eraser" d="M9 4V2.8c0-.5.4-.8.9-.8h4.2c.5 0 .9.3.9.8V4z"/>
+        <path class="pencil-wood" d="M9 18h6l-3 4z"/>
+        <path class="pencil-lead" d="m11.4 20.8 1.2 0L12 22z"/>
+      </svg>
+    </button>
     <button type="button" class="suggestion-action" id="suggestion-cancel" hidden>Cancel</button>
     <input class="suggestion-honeypot" id="suggestion-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
     <span class="rating-summary" id="suggestion-status" role="status" aria-live="polite"></span>
@@ -430,6 +437,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const cancelButton = document.getElementById("suggestion-cancel");
     const statusEl = document.getElementById("suggestion-status");
     const honeypot = document.getElementById("suggestion-website");
+    const pencilMarkup = submitButton.innerHTML;
     const cells = Array.from(
       document.querySelectorAll("#detail-table [data-suggest-field]")
     );
@@ -441,7 +449,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         cell.innerHTML = originalMarkup.get(cell);
       });
       editing = false;
-      submitButton.textContent = "✎";
+      submitButton.innerHTML = pencilMarkup;
       submitButton.setAttribute("aria-label", "Suggest changes");
       cancelButton.hidden = true;
       statusEl.textContent = "";
@@ -503,7 +511,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         cancelButton.hidden = true;
         statusEl.textContent = "";
         window.setTimeout(() => {
-          submitButton.textContent = "✎";
+          submitButton.innerHTML = pencilMarkup;
           submitButton.setAttribute("aria-label", "Suggest changes");
         }, 2500);
       } catch (error) {
