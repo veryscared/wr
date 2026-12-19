@@ -85,7 +85,7 @@ permalink: "/{{ item.slug }}/"
 
 {% if yt_id %}
   {% set embed_src = "https://www.youtube.com/embed/" + yt_id %}
-  {% set embed_src = embed_src + "?enablejsapi=1" %}
+  {% set embed_src = embed_src + "?enablejsapi=1&controls=0" %}
   {% if start_sec and (start_sec | int) > 0 %}
     {% set embed_src = embed_src + "&start=" + (start_sec | int) %}
   {% endif %}
@@ -202,25 +202,83 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  const iframe = document.getElementById("youtube-player");
+  let iframe = document.getElementById("youtube-player");
   if (iframe) {
     const playerWrap = document.getElementById("player-wrap");
+    const controlsStorageKey = "wrHidePlayerControls";
+    let controlsHidden = sessionStorage.getItem(controlsStorageKey) === "1";
+    playerWrap.classList.toggle("controls-hidden", controlsHidden);
     let player;
     let playerReady = false;
-    const playerUrl = new URL(iframe.src);
-    playerUrl.searchParams.set("origin", window.location.origin);
-    playerUrl.searchParams.set("cc_load_policy", "0");
-    iframe.src = playerUrl.toString();
+    const shield = playerWrap.querySelector(".player-input-shield");
 
-    window.onYouTubeIframeAPIReady = () => {
-      player = new YT.Player(iframe, {
+    function setPlayerUrl(frame, hidden, savedState) {
+      const url = new URL(frame.src);
+      url.searchParams.set("origin", window.location.origin);
+      url.searchParams.set("cc_load_policy", "0");
+      url.searchParams.set("controls", hidden ? "0" : "1");
+      if (savedState) {
+        url.searchParams.set("start", String(Math.floor(savedState.currentTime)));
+        url.searchParams.set("autoplay", savedState.playing ? "1" : "0");
+        url.searchParams.set("mute", savedState.muted ? "1" : "0");
+      }
+      frame.src = url.toString();
+    }
+
+    function initializePlayer(frame, savedState) {
+      playerReady = false;
+      player = new YT.Player(frame, {
         events: {
           onReady: () => {
             playerReady = true;
-            player.mute();
+            if (!savedState) {
+              player.mute();
+              return;
+            }
+
+            player.setVolume(savedState.volume);
+            if (savedState.muted) {
+              player.mute();
+            } else {
+              player.unMute();
+            }
+            if (player.getAvailablePlaybackRates().includes(savedState.playbackRate)) {
+              player.setPlaybackRate(savedState.playbackRate);
+            }
+            player.seekTo(savedState.currentTime, true);
+            if (savedState.playing) {
+              player.playVideo();
+            }
           }
         }
       });
+    }
+
+    function recreatePlayerWithCurrentControls() {
+      if (!playerReady) {
+        setPlayerUrl(iframe, controlsHidden);
+        return;
+      }
+
+      const savedState = {
+        currentTime: player.getCurrentTime(),
+        playing: player.getPlayerState() === YT.PlayerState.PLAYING,
+        muted: player.isMuted(),
+        volume: player.getVolume(),
+        playbackRate: player.getPlaybackRate()
+      };
+      const replacement = iframe.cloneNode(false);
+      setPlayerUrl(replacement, controlsHidden, savedState);
+      player.destroy();
+      playerWrap.insertBefore(replacement, shield);
+      iframe = replacement;
+      initializePlayer(iframe, savedState);
+    }
+
+    setPlayerUrl(iframe, controlsHidden);
+
+    window.onYouTubeIframeAPIReady = () => {
+      initializePlayer(iframe, null);
     };
 
     const apiScript = document.createElement("script");
@@ -269,7 +327,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (!event.shiftKey && key === "x") {
         event.preventDefault();
-        playerWrap.classList.toggle("controls-hidden");
+        controlsHidden = !controlsHidden;
+        sessionStorage.setItem(controlsStorageKey, controlsHidden ? "1" : "0");
+        playerWrap.classList.toggle("controls-hidden", controlsHidden);
+        recreatePlayerWithCurrentControls();
         return;
       }
       if (!event.shiftKey && key === "f") {
