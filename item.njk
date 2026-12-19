@@ -125,7 +125,12 @@ permalink: "/{{ item.slug }}/"
     <tbody>
       {% for key, value in item %}
         {% if key != "slug" and key != "Video Title" and key != "Count" %}
-          {% set display_key = "Last Period" if key == "Last Round" else key %}
+          {% set display_key = key %}
+          {% if key == "Last Round" %}
+            {% set display_key = "Last Period" %}
+          {% elseif key == "Video" %}
+            {% set display_key = "YouTube Link" %}
+          {% endif %}
           {% if key == "Video" %}
             <tr>
               <th>{{ display_key }}</th>
