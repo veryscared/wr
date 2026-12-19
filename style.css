@@ -22,7 +22,8 @@ a:visited {
 }
 button,
 input,
-select {
+select,
+textarea {
   background: #1e1e1e;
   color: #ffffff;
   border: 1px solid #555555;
@@ -83,6 +84,30 @@ button:hover {
 .rating-summary {
   font-size: 0.92rem;
   color: #cccccc;
+}
+.suggestion-widget {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.suggestion-action {
+  color: #8ab4f8;
+}
+.suggestion-field {
+  display: block;
+  width: 100%;
+  min-height: 2.4em;
+  padding: 4px 6px;
+  resize: vertical;
+  font: inherit;
+}
+.suggestion-honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 .player-wrap {
   position: relative;

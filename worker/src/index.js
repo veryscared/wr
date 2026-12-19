@@ -97,6 +97,147 @@ export default {
       );
     }
 
+    // POST /suggestions -> email suggested item-page edits for review
+    if (request.method === "POST" && path === "/suggestions") {
+      if (origin !== allowedOrigin) {
+        return jsonResponse({ error: "Request origin is not allowed" }, 403, origin, allowedOrigin);
+      }
+      if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) {
+        return jsonResponse({ error: "Content-Type must be application/json" }, 415, origin, allowedOrigin);
+      }
+      const contentLength = Number(request.headers.get("Content-Length") || 0);
+      if (contentLength > 12_000) {
+        return jsonResponse({ error: "Suggestion is too large" }, 413, origin, allowedOrigin);
+      }
+
+      let body;
+      try {
+        const reader = request.body?.getReader();
+        if (!reader) {
+          return jsonResponse({ error: "Invalid JSON" }, 400, origin, allowedOrigin);
+        }
+        const chunks = [];
+        let totalBytes = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          totalBytes += value.byteLength;
+          if (totalBytes > 12_000) {
+            await reader.cancel();
+            return jsonResponse({ error: "Suggestion is too large" }, 413, origin, allowedOrigin);
+          }
+          chunks.push(value);
+        }
+        const bytes = new Uint8Array(totalBytes);
+        let offset = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        body = JSON.parse(new TextDecoder().decode(bytes));
+      } catch {
+        return jsonResponse({ error: "Invalid JSON" }, 400, origin, allowedOrigin);
+      }
+
+      if (String(body?.website || "").trim()) {
+        return jsonResponse({ ok: true }, 202, origin, allowedOrigin);
+      }
+
+      const slug = String(body?.slug || "").trim();
+      const title = String(body?.title || "").trim();
+      const fields = body?.fields;
+      const allowedFields = new Set([
+        "School/Team",
+        "State",
+        "Video",
+        "Win / Loss",
+        "Pin?",
+        "Last Round",
+        "Year",
+        "Date Added",
+        "Quality"
+      ]);
+
+      if (!/^[A-Za-z0-9_-]{1,120}$/.test(slug)) {
+        return jsonResponse({ error: "Invalid item" }, 400, origin, allowedOrigin);
+      }
+      if (!title || title.length > 250 || /[\u0000-\u001f\u007f]/.test(title)) {
+        return jsonResponse({ error: "Invalid item title" }, 400, origin, allowedOrigin);
+      }
+      if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
+        return jsonResponse({ error: "Invalid suggested fields" }, 400, origin, allowedOrigin);
+      }
+
+      const entries = Object.entries(fields);
+      if (entries.length === 0 || entries.length > allowedFields.size) {
+        return jsonResponse({ error: "Invalid number of suggested fields" }, 400, origin, allowedOrigin);
+      }
+      for (const [key, value] of entries) {
+        if (!allowedFields.has(key) || typeof value !== "string" || value.length > 1500) {
+          return jsonResponse({ error: "Invalid suggested field value" }, 400, origin, allowedOrigin);
+        }
+      }
+
+      if (!env.RESEND_API_KEY || !env.SUGGESTION_TO || !env.SUGGESTION_FROM) {
+        return jsonResponse({ error: "Suggestion email is not configured yet" }, 503, origin, allowedOrigin);
+      }
+
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const salt = env.VOTE_SALT || "wr-default-salt";
+      const ipHash = await sha256Hex(`${salt}:suggestions:${ip}`);
+      const now = Date.now();
+      await env.DB.prepare(
+        `DELETE FROM suggestion_submissions WHERE created_at < ?`
+      )
+        .bind(now - 86_400_000)
+        .run();
+
+      const recent = await env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM suggestion_submissions
+         WHERE ip_hash = ? AND created_at > ?`
+      )
+        .bind(ipHash, now - 600_000)
+        .first();
+      if (recent && Number(recent.cnt) >= 3) {
+        return jsonResponse({ error: "Too many suggestions. Please try again later." }, 429, origin, allowedOrigin);
+      }
+
+      await env.DB.prepare(
+        `INSERT INTO suggestion_submissions (ip_hash, created_at) VALUES (?, ?)`
+      )
+        .bind(ipHash, now)
+        .run();
+
+      const emailText = [
+        `Suggested changes for ${title}`,
+        `Item: ${allowedOrigin}/wr/${encodeURIComponent(slug)}/`,
+        `Slug: ${slug}`,
+        "",
+        ...entries.flatMap(([key, value]) => [`${key}:`, value || "(blank)", ""])
+      ].join("\n");
+      const emailResponse = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${env.RESEND_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          from: env.SUGGESTION_FROM,
+          to: [env.SUGGESTION_TO],
+          subject: `Suggested changes: ${title}`,
+          text: emailText
+        })
+      });
+
+      if (!emailResponse.ok) {
+        const detail = await emailResponse.text();
+        console.error("Resend rejected a suggestion email", emailResponse.status, detail);
+        return jsonResponse({ error: "Could not send your suggestion. Please try again later." }, 502, origin, allowedOrigin);
+      }
+
+      return jsonResponse({ ok: true }, 200, origin, allowedOrigin);
+    }
+
     // POST /vote -> { slug, rating }
     if (request.method === "POST" && path === "/vote") {
       let body;

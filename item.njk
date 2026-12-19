@@ -111,6 +111,12 @@ permalink: "/{{ item.slug }}/"
     <button type="button" class="star-btn" data-rating="5" aria-label="5 stars">★</button>
   </span>
   <span class="rating-summary" id="rating-status"></span>
+  <span class="suggestion-widget" id="suggestion-widget" data-slug="{{ item.slug }}" data-title="{{ page_title }}">
+    <button type="button" class="suggestion-action" id="suggestion-submit" aria-label="Suggest changes">✎</button>
+    <button type="button" class="suggestion-action" id="suggestion-cancel" hidden>Cancel</button>
+    <input class="suggestion-honeypot" id="suggestion-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <span class="rating-summary" id="suggestion-status" role="status" aria-live="polite"></span>
+  </span>
 </div>
 
 {% set has_quality_col = false %}
@@ -134,7 +140,7 @@ permalink: "/{{ item.slug }}/"
           {% if key == "Video" %}
             <tr>
               <th>{{ display_key }}</th>
-              <td class="col-video">
+              <td class="col-video" data-suggest-field="{{ key }}" data-suggest-value="{{ value }}">
                 {% if value %}
                   <a href="{{ value }}" target="_blank" rel="noopener">{{ video_link_label }}</a>
                 {% endif %}
@@ -143,12 +149,12 @@ permalink: "/{{ item.slug }}/"
           {% elseif key == "Quality" %}
             <tr>
               <th>{{ display_key }}</th>
-              <td>{{ video_quality }}</td>
+              <td data-suggest-field="{{ key }}" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
             </tr>
           {% else %}
             <tr>
               <th>{{ display_key }}</th>
-              <td>{{ value }}</td>
+              <td data-suggest-field="{{ key }}" data-suggest-value="{{ value }}">{{ value }}</td>
             </tr>
           {% endif %}
         {% endif %}
@@ -156,7 +162,7 @@ permalink: "/{{ item.slug }}/"
       {% if not has_quality_col and video_quality %}
         <tr>
           <th>Quality</th>
-          <td>{{ video_quality }}</td>
+          <td data-suggest-field="Quality" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
         </tr>
       {% endif %}
     </tbody>
@@ -418,6 +424,99 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   const API_BASE = "https://wr-ratings.veryscared1.workers.dev";
+  const suggestionWidget = document.getElementById("suggestion-widget");
+  if (suggestionWidget) {
+    const submitButton = document.getElementById("suggestion-submit");
+    const cancelButton = document.getElementById("suggestion-cancel");
+    const statusEl = document.getElementById("suggestion-status");
+    const honeypot = document.getElementById("suggestion-website");
+    const cells = Array.from(
+      document.querySelectorAll("#detail-table [data-suggest-field]")
+    );
+    const originalMarkup = new Map(cells.map((cell) => [cell, cell.innerHTML]));
+    let editing = false;
+
+    function closeSuggestionEditor() {
+      cells.forEach((cell) => {
+        cell.innerHTML = originalMarkup.get(cell);
+      });
+      editing = false;
+      submitButton.textContent = "✎";
+      submitButton.setAttribute("aria-label", "Suggest changes");
+      cancelButton.hidden = true;
+      statusEl.textContent = "";
+      honeypot.value = "";
+    }
+
+    function openSuggestionEditor() {
+      cells.forEach((cell) => {
+        const editor = document.createElement("textarea");
+        editor.className = "suggestion-field";
+        editor.dataset.field = cell.dataset.suggestField;
+        editor.setAttribute("aria-label", cell.parentElement.querySelector("th").textContent.trim());
+        editor.value = cell.dataset.suggestValue || "";
+        cell.replaceChildren(editor);
+      });
+      editing = true;
+      submitButton.textContent = "Submit suggested changes";
+      submitButton.setAttribute("aria-label", "Submit suggested changes");
+      cancelButton.hidden = false;
+      statusEl.textContent = "";
+    }
+
+    submitButton.addEventListener("click", async () => {
+      if (!editing) {
+        openSuggestionEditor();
+        return;
+      }
+
+      const fields = {};
+      cells.forEach((cell) => {
+        const editor = cell.querySelector(".suggestion-field");
+        fields[editor.dataset.field] = editor.value.trim();
+      });
+
+      submitButton.disabled = true;
+      cancelButton.disabled = true;
+      statusEl.textContent = "Submitting...";
+      try {
+        const response = await fetch(`${API_BASE}/suggestions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            slug: suggestionWidget.dataset.slug,
+            title: suggestionWidget.dataset.title,
+            fields,
+            website: honeypot.value
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || "Could not submit suggested changes.");
+        }
+
+        cells.forEach((cell) => {
+          cell.innerHTML = originalMarkup.get(cell);
+        });
+        editing = false;
+        submitButton.textContent = "Changes submitted for review";
+        cancelButton.hidden = true;
+        statusEl.textContent = "";
+        window.setTimeout(() => {
+          submitButton.textContent = "✎";
+          submitButton.setAttribute("aria-label", "Suggest changes");
+        }, 2500);
+      } catch (error) {
+        statusEl.textContent = error.message || "Could not submit suggested changes.";
+      } finally {
+        submitButton.disabled = false;
+        cancelButton.disabled = false;
+      }
+    });
+
+    cancelButton.addEventListener("click", closeSuggestionEditor);
+  }
+
   const widget = document.getElementById("rating-widget");
   if (!widget || API_BASE.includes("REPLACE_WITH_YOUR_WORKER_URL")) return;
 
