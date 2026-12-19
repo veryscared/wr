@@ -202,88 +202,50 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  let iframe = document.getElementById("youtube-player");
+  const iframe = document.getElementById("youtube-player");
   if (iframe) {
     const playerWrap = document.getElementById("player-wrap");
     const controlsStorageKey = "wrHidePlayerControls";
     let controlsHidden = sessionStorage.getItem(controlsStorageKey) === "1";
     playerWrap.classList.toggle("controls-hidden", controlsHidden);
+    const playbackRateStorageKey = "wrPlaybackRate";
+    const savedPlaybackRate = Number(sessionStorage.getItem(playbackRateStorageKey));
     let player;
     let playerReady = false;
-    const shield = playerWrap.querySelector(".player-input-shield");
 
-    function setPlayerUrl(frame, hidden, savedState) {
-      const url = new URL(frame.src);
-      url.searchParams.set("origin", window.location.origin);
-      url.searchParams.set("cc_load_policy", "0");
-      url.searchParams.set("controls", hidden ? "0" : "1");
-      if (savedState) {
-        url.searchParams.set("start", String(Math.floor(savedState.currentTime)));
-        url.searchParams.set("autoplay", savedState.playing ? "1" : "0");
-        url.searchParams.set("mute", savedState.muted ? "1" : "0");
-      }
-      frame.src = url.toString();
-    }
+    const playerUrl = new URL(iframe.src);
+    playerUrl.searchParams.set("origin", window.location.origin);
+    playerUrl.searchParams.set("cc_load_policy", "0");
+    iframe.src = playerUrl.toString();
 
-    function initializePlayer(frame, savedState) {
-      playerReady = false;
-      player = new YT.Player(frame, {
+    window.onYouTubeIframeAPIReady = () => {
+      player = new YT.Player(iframe, {
         events: {
           onReady: () => {
             playerReady = true;
-            if (!savedState) {
-              player.mute();
-              return;
-            }
-
-            player.setVolume(savedState.volume);
-            if (savedState.muted) {
-              player.mute();
-            } else {
-              player.unMute();
-            }
-            if (player.getAvailablePlaybackRates().includes(savedState.playbackRate)) {
-              player.setPlaybackRate(savedState.playbackRate);
-            }
-            player.seekTo(savedState.currentTime, true);
-            if (savedState.playing) {
-              player.playVideo();
+            player.mute();
+            if (
+              Number.isFinite(savedPlaybackRate) &&
+              player.getAvailablePlaybackRates().includes(savedPlaybackRate)
+            ) {
+              player.setPlaybackRate(savedPlaybackRate);
             }
           }
         }
       });
-    }
-
-    function recreatePlayerWithCurrentControls() {
-      if (!playerReady) {
-        setPlayerUrl(iframe, controlsHidden);
-        return;
-      }
-
-      const savedState = {
-        currentTime: player.getCurrentTime(),
-        playing: player.getPlayerState() === YT.PlayerState.PLAYING,
-        muted: player.isMuted(),
-        volume: player.getVolume(),
-        playbackRate: player.getPlaybackRate()
-      };
-      const replacement = iframe.cloneNode(false);
-      setPlayerUrl(replacement, controlsHidden, savedState);
-      player.destroy();
-      playerWrap.insertBefore(replacement, shield);
-      iframe = replacement;
-      initializePlayer(iframe, savedState);
-    }
-
-    setPlayerUrl(iframe, controlsHidden);
-
-    window.onYouTubeIframeAPIReady = () => {
-      initializePlayer(iframe, null);
     };
 
     const apiScript = document.createElement("script");
     apiScript.src = "https://www.youtube.com/iframe_api";
     document.head.appendChild(apiScript);
+
+    if (nextLink) {
+      nextLink.addEventListener("click", () => {
+        if (playerReady) {
+          sessionStorage.setItem(playbackRateStorageKey, String(player.getPlaybackRate()));
+        }
+      });
+    }
 
     document.addEventListener("keydown", (event) => {
       const target = event.target;
@@ -344,7 +306,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         controlsHidden = !controlsHidden;
         sessionStorage.setItem(controlsStorageKey, controlsHidden ? "1" : "0");
         playerWrap.classList.toggle("controls-hidden", controlsHidden);
-        recreatePlayerWithCurrentControls();
         return;
       }
       if (!event.shiftKey && key === "f") {
