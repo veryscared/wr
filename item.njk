@@ -298,6 +298,20 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       const key = event.key.toLowerCase();
+      if (event.shiftKey && (event.code === "Slash" || key === "?")) {
+        if (!playerReady) return;
+        const rates = player.getAvailablePlaybackRates();
+        if (rates.length > 0) {
+          event.preventDefault();
+          const currentRate = player.getPlaybackRate();
+          const slowestRate = rates[0];
+          const fastestRate = rates[rates.length - 1];
+          player.setPlaybackRate(
+            currentRate >= fastestRate ? slowestRate : fastestRate
+          );
+        }
+        return;
+      }
       const speedDirection = event.shiftKey
         ? key === ">" || event.code === "Period"
           ? 1
