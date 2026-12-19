@@ -85,7 +85,7 @@ permalink: "/{{ item.slug }}/"
 
 {% if yt_id %}
   {% set embed_src = "https://www.youtube.com/embed/" + yt_id %}
-  {% set embed_src = embed_src + "?enablejsapi=1&controls=0" %}
+  {% set embed_src = embed_src + "?enablejsapi=1&controls=1" %}
   {% if start_sec and (start_sec | int) > 0 %}
     {% set embed_src = embed_src + "&start=" + (start_sec | int) %}
   {% endif %}
