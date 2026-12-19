@@ -209,7 +209,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     let controlsHidden = sessionStorage.getItem(controlsStorageKey) === "1";
     playerWrap.classList.toggle("controls-hidden", controlsHidden);
     const playbackRateStorageKey = "wrPlaybackRate";
+    const previousPlaybackRateStorageKey = "wrPreviousPlaybackRate";
     const savedPlaybackRate = Number(sessionStorage.getItem(playbackRateStorageKey));
+    let previousPlaybackRate = Number(
+      sessionStorage.getItem(previousPlaybackRateStorageKey)
+    );
     let player;
     let playerReady = false;
 
@@ -224,11 +228,33 @@ document.addEventListener("DOMContentLoaded", async () => {
           onReady: () => {
             playerReady = true;
             player.mute();
+            const rates = player.getAvailablePlaybackRates();
+            const fastestRate = rates[rates.length - 1];
+            if (
+              !Number.isFinite(previousPlaybackRate) ||
+              !rates.includes(previousPlaybackRate) ||
+              previousPlaybackRate >= fastestRate
+            ) {
+              const currentRate = player.getPlaybackRate();
+              if (currentRate < fastestRate) {
+                previousPlaybackRate = currentRate;
+              }
+            }
             if (
               Number.isFinite(savedPlaybackRate) &&
-              player.getAvailablePlaybackRates().includes(savedPlaybackRate)
+              rates.includes(savedPlaybackRate)
             ) {
               player.setPlaybackRate(savedPlaybackRate);
+            }
+          },
+          onPlaybackRateChange: (event) => {
+            const rates = player.getAvailablePlaybackRates();
+            if (event.data < rates[rates.length - 1]) {
+              previousPlaybackRate = event.data;
+              sessionStorage.setItem(
+                previousPlaybackRateStorageKey,
+                String(previousPlaybackRate)
+              );
             }
           }
         }
@@ -243,6 +269,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       nextLink.addEventListener("click", () => {
         if (playerReady) {
           sessionStorage.setItem(playbackRateStorageKey, String(player.getPlaybackRate()));
+          if (Number.isFinite(previousPlaybackRate)) {
+            sessionStorage.setItem(
+              previousPlaybackRateStorageKey,
+              String(previousPlaybackRate)
+            );
+          }
         }
       });
     }
@@ -266,11 +298,22 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (rates.length > 0) {
           event.preventDefault();
           const currentRate = player.getPlaybackRate();
-          const slowestRate = rates[0];
           const fastestRate = rates[rates.length - 1];
-          player.setPlaybackRate(
-            currentRate >= fastestRate ? slowestRate : fastestRate
-          );
+          if (currentRate >= fastestRate) {
+            const fallbackRate = rates[0];
+            const restoreRate = rates.includes(previousPlaybackRate) &&
+              previousPlaybackRate < fastestRate
+              ? previousPlaybackRate
+              : fallbackRate;
+            player.setPlaybackRate(restoreRate);
+          } else {
+            previousPlaybackRate = currentRate;
+            sessionStorage.setItem(
+              previousPlaybackRateStorageKey,
+              String(previousPlaybackRate)
+            );
+            player.setPlaybackRate(fastestRate);
+          }
         }
         return;
       }
