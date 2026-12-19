@@ -98,7 +98,8 @@ export default {
     }
 
     // POST /suggestions -> email suggested item-page edits for review
-    if (request.method === "POST" && path === "/suggestions") {
+    if (request.method === "POST" && (path === "/suggestions" || path === "/video-submissions")) {
+      const isVideoSubmission = path === "/video-submissions";
       if (origin !== allowedOrigin) {
         return jsonResponse({ error: "Request origin is not allowed" }, 403, origin, allowedOrigin);
       }
@@ -141,6 +142,102 @@ export default {
 
       if (String(body?.website || "").trim()) {
         return jsonResponse({ ok: true }, 202, origin, allowedOrigin);
+      }
+
+      if (isVideoSubmission) {
+        const fields = body?.fields;
+        const allowedFields = new Set([
+          "School/Team",
+          "State",
+          "Video",
+          "Win / Loss",
+          "Pin?",
+          "Last Period",
+          "Year"
+        ]);
+        if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
+          return jsonResponse({ error: "Invalid video submission" }, 400, origin, allowedOrigin);
+        }
+
+        const entries = Object.entries(fields);
+        if (entries.length === 0 || entries.length > allowedFields.size) {
+          return jsonResponse({ error: "Invalid video submission fields" }, 400, origin, allowedOrigin);
+        }
+        for (const [key, value] of entries) {
+          if (!allowedFields.has(key) || typeof value !== "string" || value.length > 1500) {
+            return jsonResponse({ error: "Invalid video submission field" }, 400, origin, allowedOrigin);
+          }
+        }
+
+        const videoUrl = String(fields.Video || "").trim();
+        let parsedVideoUrl;
+        try {
+          parsedVideoUrl = new URL(videoUrl);
+        } catch {
+          return jsonResponse({ error: "Invalid YouTube link" }, 400, origin, allowedOrigin);
+        }
+        const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtu.be"]);
+        if (!["http:", "https:"].includes(parsedVideoUrl.protocol) || !youtubeHosts.has(parsedVideoUrl.hostname.toLowerCase())) {
+          return jsonResponse({ error: "Invalid YouTube link" }, 400, origin, allowedOrigin);
+        }
+
+        if (!env.RESEND_API_KEY || !env.SUGGESTION_TO || !env.SUGGESTION_FROM) {
+          return jsonResponse({ error: "Video submissions are not configured yet" }, 503, origin, allowedOrigin);
+        }
+
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const salt = env.VOTE_SALT || "wr-default-salt";
+        const ipHash = await sha256Hex(`${salt}:suggestions:${ip}`);
+        const now = Date.now();
+        await env.DB.prepare(
+          `DELETE FROM suggestion_submissions WHERE created_at < ?`
+        )
+          .bind(now - 86_400_000)
+          .run();
+
+        const recent = await env.DB.prepare(
+          `SELECT COUNT(*) AS cnt FROM suggestion_submissions
+           WHERE ip_hash = ? AND created_at > ?`
+        )
+          .bind(ipHash, now - 600_000)
+          .first();
+        if (recent && Number(recent.cnt) >= 3) {
+          return jsonResponse({ error: "Too many submissions. Please try again later." }, 429, origin, allowedOrigin);
+        }
+
+        await env.DB.prepare(
+          `INSERT INTO suggestion_submissions (ip_hash, created_at) VALUES (?, ?)`
+        )
+          .bind(ipHash, now)
+          .run();
+
+        const emailText = [
+          "New video submission",
+          `Submitted from: ${allowedOrigin}/wr/submit/`,
+          "",
+          ...entries.flatMap(([key, value]) => [`${key}:`, value.trim().replace(/[\r\n]+/g, " ") || "(blank)", ""])
+        ].join("\n");
+        const emailResponse = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${env.RESEND_API_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            from: env.SUGGESTION_FROM,
+            to: [env.SUGGESTION_TO],
+            subject: "New video submission",
+            text: emailText
+          })
+        });
+
+        if (!emailResponse.ok) {
+          const detail = await emailResponse.text();
+          console.error("Resend rejected a video submission email", emailResponse.status, detail);
+          return jsonResponse({ error: "Could not submit the video. Please try again later." }, 502, origin, allowedOrigin);
+        }
+
+        return jsonResponse({ ok: true }, 200, origin, allowedOrigin);
       }
 
       const slug = String(body?.slug || "").trim();

@@ -12,7 +12,11 @@
     <button type="button" id="reset-filters">Reset Filters</button>
     <button type="button" id="randomize-rows">Randomize</button>
   </div>
-  <span class="last-update">Updated: {{ wrMeta.lastUpdated if wrMeta and wrMeta.lastUpdated else "12/17/26" }}</span>
+  <div class="toolbar-right">
+    <a href="./submit/">Submit</a>
+    <span aria-hidden="true">|</span>
+    <span class="last-update">Updated: {{ wrMeta.lastUpdated if wrMeta and wrMeta.lastUpdated else "12/17/26" }}</span>
+  </div>
 </div>
 {% if wr and (wr | length) > 0 %}
 {% set col_count = 1 %}

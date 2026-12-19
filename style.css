@@ -53,9 +53,15 @@ button:hover {
   align-items: center;
 }
 .last-update {
-  margin-left: auto;
   white-space: nowrap;
   font-size: 0.9rem;
+}
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  white-space: nowrap;
 }
 .page-heading {
   margin: 0 0 8px 0;
@@ -102,6 +108,9 @@ button:hover {
   padding: 3px;
   color: #8ab4f8;
 }
+.suggestion-action[hidden] {
+  display: none;
+}
 .pencil-icon {
   width: 22px;
   height: 22px;
@@ -137,6 +146,24 @@ button:hover {
   width: 1px;
   height: 1px;
   overflow: hidden;
+}
+.submission-form {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 960px;
+}
+.submission-field {
+  display: grid;
+  gap: 4px;
+}
+.submission-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 2.4em;
+  padding: 4px 6px;
+  resize: vertical;
+  font: inherit;
 }
 .player-wrap {
   position: relative;
