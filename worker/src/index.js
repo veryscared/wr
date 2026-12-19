@@ -152,7 +152,7 @@ export default {
         "Video",
         "Win / Loss",
         "Pin?",
-        "Last Round",
+        "Last Period",
         "Year",
         "Date Added",
         "Quality"
